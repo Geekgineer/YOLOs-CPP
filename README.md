@@ -76,8 +76,8 @@ YOLOs-CPP unifies everything under one roof:
 | What You Get | Description |
 |--------------|-------------|
 | **Unified API** | Same interface for YOLOv5 through YOLO26 |
-| **All Tasks** | Detection, Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 50 Ultralytics-parity tests + 57 self-contained tests, CI/CD pipeline |
+| **All Tasks** | Detection, Segmentation, Semantic Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
+| **Battle-Tested** | 56 Ultralytics-parity tests + 73 self-contained tests, CI/CD pipeline |
 | **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
 | **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
 | **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
@@ -175,27 +175,27 @@ docker run --gpus all --rm -it yolos-cpp:gpu
 
 ### Supported Models
 
-| Version | Detection | Segmentation | Pose | OBB | Classification | Depth |
-|---------|:---------:|:------------:|:----:|:---:|:--------------:|:-----:|
-| YOLOv5  | ✅ | — | — | — | — | — |
-| YOLOv6  | ✅ | — | — | — | — | — |
-| YOLOv7  | ✅ | — | — | — | — | — |
-| YOLOv8  | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| YOLOv9  | ✅ | — | — | — | — | — |
-| YOLOv10 | ✅ | — | — | — | — | — |
-| YOLOv11 | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| YOLOv12 | ✅ | — | — | — | — | — |
-| **YOLO26** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **[YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation)** (open-vocab) | ✅ | ✅ | — | — | — | — |
+| Version | Detection | Segmentation | Semantic | Pose | OBB | Classification | Depth |
+|---------|:---------:|:------------:|:--------:|:----:|:---:|:--------------:|:-----:|
+| YOLOv5  | ✅ | — | — | — | — | — | — |
+| YOLOv6  | ✅ | — | — | — | — | — | — |
+| YOLOv7  | ✅ | — | — | — | — | — | — |
+| YOLOv8  | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
+| YOLOv9  | ✅ | — | — | — | — | — | — |
+| YOLOv10 | ✅ | — | — | — | — | — | — |
+| YOLOv11 | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
+| YOLOv12 | ✅ | — | — | — | — | — | — |
+| **YOLO26** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **[YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation)** (open-vocab) | ✅ | ✅ | — | — | — | — | — |
 
 Open-vocabulary [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) uses ONNX exported after `set_classes()` (text) or prompt-free `*-pf` checkpoints; see the guide for how that differs from interactive Python prompts. Export with [`scripts/export_yoloe_onnx.py`](scripts/export_yoloe_onnx.py), then run `./build/image_yoloe_seg` or `./build/video_yoloe_seg`, or the [benchmarks](benchmarks/README.md) `yoloe-seg` task.
 
-> **Depth estimation** is YOLO26-only (`yolo26{n,s,m,l,x}-depth`). See [Depth Estimation](docs/api/api.md#depth-estimation--yolosdepth).
+> **Depth estimation** (`yolo26{n,s,m,l,x}-depth`) and **semantic segmentation** (`yolo26{n,s,m,l,x}-sem`) are YOLO26-only. See [Depth Estimation](docs/api/api.md#depth-estimation--yolosdepth) and [Semantic Segmentation](docs/api/api.md#semantic-segmentation--yolossem).
 
 ### Core Capabilities
 
 - **🚀 High Performance**: Zero-copy preprocessing, optimized NMS, GPU acceleration
-- **🎯 Precision Matched**: Identical results to Ultralytics Python (validated by 50 parity tests)
+- **🎯 Precision Matched**: Identical results to Ultralytics Python (validated by 56 parity tests)
 - **📦 Self-Contained**: No Python runtime, no external dependencies at runtime
 - **🔌 Easy Integration**: Header-based library, modern C++17 API
 - **⚙️ Flexible**: CPU/GPU, dynamic/static input shapes, configurable thresholds
@@ -237,6 +237,18 @@ detector.drawDetections(frame, detections);
 yolos::seg::YOLOSegDetector detector("yolo11n-seg.onnx", "coco.names", true);
 auto segments = detector.segment(frame);
 detector.drawSegmentations(frame, segments, /*maskAlpha=*/0.5f);
+```
+
+### Semantic Segmentation
+
+```cpp
+yolos::sem::YOLOSemanticSegmenter segmenter("yolo26n-sem.onnx", "", /*gpu=*/true);
+cv::Mat classMap = segmenter.segment(frame);         // CV_8UC1 (or CV_32SC1 if nc > 256)
+segmenter.drawSemantic(frame, classMap, /*alpha=*/0.5f);
+```
+
+```bash
+./build/image_semantic_inference models/yolo26n-sem.onnx data/dog.jpg
 ```
 
 ### Pose Estimation
@@ -388,6 +400,7 @@ YOLOs-CPP/
 │   │   ├── obb.hpp          # Oriented bounding boxes
 │   │   ├── classification.hpp
 │   │   ├── depth.hpp        # Monocular metric depth (YOLO26)
+│   │   ├── semantic.hpp     # Semantic segmentation (YOLO26)
 │   │   └── yoloe.hpp        # YOLOE open-vocabulary (det/seg)
 │   └── yolos.hpp            # Main include (includes all)
 ├── src/                     # Example applications
@@ -425,8 +438,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 27 of the 57 need
-nothing but the compiler; the other 30 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 34 of the 73 need
+nothing but the compiler; the other 39 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -436,11 +449,12 @@ nothing but the compiler; the other 30 use Python only to generate a synthetic m
 | OBB | 7 | — | 7 | ✅ |
 | Classification | 6 | 7 | 13 | ✅ |
 | Depth | 7 | 25 | 32 | ✅ |
+| Semantic | 6 | 16 | 22 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
 | API (batch + in-memory) | — | 22 | 22 | ✅ |
-| **Total** | **50** | **57** | **107** | ✅ |
+| **Total** | **56** | **73** | **129** | ✅ |
 
-Each suite runs as its own CI job across the eight tasks above.
+Each suite runs as its own CI job across the nine tasks above.
 
 ---
 
