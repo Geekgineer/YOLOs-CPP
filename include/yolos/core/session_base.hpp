@@ -200,7 +200,7 @@ protected:
     }
 
     /// @brief Check that every model output is a float tensor
-    /// The batch-slicing helper below only understands float tensors.
+    /// Kept for callers that specifically assume float outputs.
     [[nodiscard]] bool allOutputsAreFloat() const {
         for (size_t i = 0; i < numOutputNodes_; ++i) {
             Ort::TypeInfo info = session_.GetOutputTypeInfo(i);
@@ -211,6 +211,53 @@ protected:
             }
         }
         return true;
+    }
+
+    /// @brief Check that every model output has a type supported by sliceOutputBatch()
+    [[nodiscard]] bool allOutputsAreSliceable() const {
+        for (size_t i = 0; i < numOutputNodes_; ++i) {
+            Ort::TypeInfo info = session_.GetOutputTypeInfo(i);
+            if (info.GetONNXType() != ONNX_TYPE_TENSOR) {
+                return false;
+            }
+            const auto elemType = info.GetTensorTypeAndShapeInfo().GetElementType();
+            if (elemType != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT &&
+                elemType != ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8 &&
+                elemType != ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32 &&
+                elemType != ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// @brief Create a zero-copy slice view of a single typed output tensor
+    template <typename T>
+    static Ort::Value sliceTypedTensor(Ort::Value& tensor,
+                                       const Ort::MemoryInfo& memoryInfo,
+                                       const std::vector<int64_t>& shape,
+                                       int64_t batchIndex,
+                                       int64_t batchSize) {
+        T* data = tensor.GetTensorMutableData<T>();
+
+        // Outputs whose leading dimension is not the batch cannot be sliced;
+        // share them whole so postprocessing still sees the full tensor.
+        if (shape.empty() || shape[0] != batchSize) {
+            return Ort::Value::CreateTensor<T>(
+                memoryInfo, data, utils::vectorProduct(shape), shape.data(), shape.size());
+        }
+
+        std::vector<int64_t> sliceShape = shape;
+        sliceShape[0] = 1;
+        const size_t sliceElems = utils::vectorProduct(sliceShape);
+
+        return Ort::Value::CreateTensor<T>(
+            memoryInfo,
+            data + static_cast<size_t>(batchIndex) * sliceElems,
+            sliceElems,
+            sliceShape.data(),
+            sliceShape.size()
+        );
     }
 
     /// @brief Build zero-copy single-image views into batched output tensors
@@ -230,28 +277,26 @@ protected:
         views.reserve(batchOutputs.size());
 
         for (auto& tensor : batchOutputs) {
-            std::vector<int64_t> shape = tensor.GetTensorTypeAndShapeInfo().GetShape();
-            float* data = tensor.GetTensorMutableData<float>();
+            const auto info = tensor.GetTensorTypeAndShapeInfo();
+            const std::vector<int64_t> shape = info.GetShape();
+            const auto elemType = info.GetElementType();
 
-            // Outputs whose leading dimension is not the batch cannot be sliced;
-            // share them whole so postprocessing still sees the full tensor.
-            if (shape.empty() || shape[0] != batchSize) {
-                views.push_back(Ort::Value::CreateTensor<float>(
-                    memoryInfo, data, utils::vectorProduct(shape), shape.data(), shape.size()));
-                continue;
+            switch (elemType) {
+                case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT:
+                    views.push_back(sliceTypedTensor<float>(tensor, memoryInfo, shape, batchIndex, batchSize));
+                    break;
+                case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8:
+                    views.push_back(sliceTypedTensor<uint8_t>(tensor, memoryInfo, shape, batchIndex, batchSize));
+                    break;
+                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32:
+                    views.push_back(sliceTypedTensor<int32_t>(tensor, memoryInfo, shape, batchIndex, batchSize));
+                    break;
+                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64:
+                    views.push_back(sliceTypedTensor<int64_t>(tensor, memoryInfo, shape, batchIndex, batchSize));
+                    break;
+                default:
+                    throw std::runtime_error("Unsupported output tensor element type in sliceOutputBatch().");
             }
-
-            std::vector<int64_t> sliceShape = shape;
-            sliceShape[0] = 1;
-            const size_t sliceElems = utils::vectorProduct(sliceShape);
-
-            views.push_back(Ort::Value::CreateTensor<float>(
-                memoryInfo,
-                data + static_cast<size_t>(batchIndex) * sliceElems,
-                sliceElems,
-                sliceShape.data(),
-                sliceShape.size()
-            ));
         }
 
         return views;
