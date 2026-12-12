@@ -527,6 +527,69 @@ YOLO("yolo26n-depth.pt").export(format="onnx")
 
 ---
 
+## Semantic Segmentation — `yolos::sem`
+
+Defined in `yolos/tasks/semantic.hpp`. Requires a YOLO26 `-sem` model (or a 4D `[B, nc, H, W]` float32 logit export).
+
+### `yolos::sem::YOLOSemanticSegmenter`
+
+```cpp
+YOLOSemanticSegmenter(
+    const std::string& modelPath,
+    const std::string& labelsPath = "",  // empty = read ONNX `names` metadata
+    bool               useGPU = false
+);
+
+// Load the model from memory instead of a file (see In-Memory Model Loading)
+YOLOSemanticSegmenter(
+    const void*                     modelData,
+    size_t                          modelSize,
+    const std::vector<std::string>& classNames = {},
+    bool                            useGPU = false
+);
+
+// Per-pixel class-ID map (CV_8UC1 when nc <= 256, else CV_32SC1), sized to `image`
+cv::Mat segment(const cv::Mat& image);
+
+// Segment many images in one ONNX Runtime call (see Batch Inference)
+std::vector<cv::Mat> batchSegment(const std::vector<cv::Mat>& images);
+
+// Blend colorized semantic labels over the image
+void drawSemantic(cv::Mat& image, const cv::Mat& classMap,
+                  float alpha = 0.5f, int ignoreIndex = 255) const;
+```
+
+**Factory function:**
+
+```cpp
+std::unique_ptr<YOLOSemanticSegmenter> yolos::sem::createSemanticSegmenter(
+    const std::string& modelPath,
+    const std::string& labelsPath = "",
+    bool               useGPU = false
+);
+```
+
+### Semantic visualization — `yolos::drawing`
+
+```cpp
+cv::Mat colorizeSemanticMask(const cv::Mat& classMap,
+                             const std::vector<cv::Scalar>& colors = {},
+                             int ignoreIndex = 255);
+
+void drawSemanticMask(cv::Mat& image, const cv::Mat& classMap,
+                      const std::vector<cv::Scalar>& colors = {},
+                      float alpha = 0.5f, int ignoreIndex = 255);
+```
+
+**Exporting a semantic segmentation model:**
+
+```python
+from ultralytics import YOLO
+YOLO("yolo26n-sem.pt").export(format="onnx")
+```
+
+---
+
 ## Base Session — `yolos::OrtSessionBase`
 
 Defined in `yolos/core/session_base.hpp`. All detectors inherit from this — you normally don't need to use it directly.

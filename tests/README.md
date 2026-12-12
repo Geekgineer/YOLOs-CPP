@@ -19,15 +19,16 @@ Ultralytics reference run.
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
 | API (batch + in-memory) | — | 22 | 22 | synthetic ONNX (no weights needed) | ✅ Pass |
 | Depth | 7 | 25 (postprocessing + synthetic) | 32 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
-| **Total** | **50** | **57** | **107** | | **100%** |
+| Semantic | 6 | 16 (postprocessing + synthetic) | 22 | yolo26n-sem (dense class-map parity) | ✅ Pass |
+| **Total** | **56** | **73** | **129** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
-Detection, classification and depth compile their self-contained tests into the same
+Detection, classification, depth and semantic compile their self-contained tests into the same
 `compare_*` binary as their parity tests, so both halves run in one job. The API
 suite is its own binary, `test_api_batch_and_memory`, with no parity half.
 
-Of the 57 self-contained tests, 27 need nothing but the compiler and can be run
+Of the 73 self-contained tests, 34 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
@@ -35,11 +36,12 @@ cd build
 ./compare_detection_results     --gtest_filter='LetterboxConsistency.*'   #  3
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
 ./compare_depth_results --gtest_filter='CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 17
+./compare_semantic_results --gtest_filter='SemanticCropLetterboxAndResize.*:SemanticDrawing.*'    #  7
 ```
 
-The remaining 30 — the 22 API tests and the 8 `SyntheticDepthTest` cases — need
-Python to generate their synthetic ONNX models first (`make_synthetic_models.py`),
-but never run Ultralytics inference.
+The remaining 39 — the 22 API tests, 8 `SyntheticDepthTest` cases, and 9
+`SyntheticSemanticTest` cases — need Python to generate their synthetic ONNX models
+first (`make_synthetic_models.py`), but never run Ultralytics inference.
 
 ## Requirements
 
@@ -63,6 +65,7 @@ but never run Ultralytics inference.
 ./test_yoloe.sh
 ./test_api.sh
 ./test_depth.sh
+./test_semantic.sh
 
 # Build only the YOLOE parity suite (after Python reference exists under yoloe/results/)
 ./build_test.sh 6
@@ -174,7 +177,7 @@ The test scripts are designed for CI/CD pipelines:
 - Exports models with compatible opset (12)
 - Returns proper exit codes (0 = pass, non-zero = fail)
 
-**GitHub Actions** (`.github/workflows/main.yml`) runs each task in parallel: `detection`, `segmentation`, `pose`, `obb`, `classification`, **`yoloe`** (`tests/test_yoloe.sh`), **`api`** (`tests/test_api.sh`), and **`depth`** (`tests/test_depth.sh`). Artifacts upload `tests/<task>/results/` per matrix job, excluding depth's raw `.bin` maps.
+**GitHub Actions** (`.github/workflows/main.yml`) runs each task in parallel: `detection`, `segmentation`, `pose`, `obb`, `classification`, **`yoloe`** (`tests/test_yoloe.sh`), **`api`** (`tests/test_api.sh`), **`depth`** (`tests/test_depth.sh`), and **`semantic`** (`tests/test_semantic.sh`). Artifacts upload `tests/<task>/results/` per matrix job, excluding raw `.bin` maps.
 
 ```yaml
 # Example: run full suite locally (same tasks as CI matrix combined)

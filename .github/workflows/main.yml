@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [detection, segmentation, pose, obb, classification, yoloe, api, depth]
+        task: [detection, segmentation, pose, obb, classification, yoloe, api, depth, semantic]
     
     steps:
       - name: Checkout repository
