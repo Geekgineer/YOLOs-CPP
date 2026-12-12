@@ -200,8 +200,8 @@ download_test_images() {
             # Any image works for classification
             curl -sL "https://ultralytics.com/images/bus.jpg" -o "bus.jpg" 2>/dev/null || true
             ;;
-        "depth")
-            # Scenes with varied distance so the depth map has real structure
+        "depth"|"semantic")
+            # Scenes with varied structure / classes for dense prediction tasks
             curl -sL "https://ultralytics.com/images/bus.jpg" -o "bus.jpg" 2>/dev/null || true
             curl -sL "https://ultralytics.com/images/zidane.jpg" -o "zidane.jpg" 2>/dev/null || true
             ;;
