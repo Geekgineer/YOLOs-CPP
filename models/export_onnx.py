@@ -30,3 +30,9 @@ model.export(format="onnx", dynamic=True, opset=11)
 # model = YOLO("yolo26n-depth.pt")
 # model.export(format="onnx")
 
+# Semantic segmentation (YOLO26 only).
+# Ultralytics' SemanticSegment head bakes the 8x bilinear upsample and argmax into
+# ONNX, emitting a single [B, H, W] uint8 (nc <= 256) or int32 class-ID map.
+# model = YOLO("yolo26n-sem.pt")
+# model.export(format="onnx")
+
