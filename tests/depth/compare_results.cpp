@@ -31,12 +31,12 @@ namespace {
 //   one-row crop shift   ~9.9e-04         ~1.8e-02
 //   one-col crop shift   ~2.8e-03         ~1.3e-01
 //
-// A one-pixel crop shift is exactly what a rounding mistake in cropLetterboxAndResize
-// produces. Note a mean AbsRel limit of 1e-3 would NOT catch a row shift - the mean
+// The crop shifts were measured when depth was letterboxed; they stand in for any
+// one-pixel geometry error, such as resizing without align_corners=True. Note a mean AbsRel limit of 1e-3 would NOT catch a row shift - the mean
 // washes it out - which is why the max-relative-error check exists alongside it.
 // Headroom over the real residual is ~55x on the mean and ~190x on the max, absorbing
 // expected cross-version drift: the two sides run different ONNX Runtime builds, and
-// cv::resize and torch F.interpolate are independent bilinear implementations.
+// the C++ and torch bilinear resizes are independent implementations.
 //
 // Issue #137 is the precedent: a tolerance loose enough to hide a real defect is worse
 // than no test. Do not loosen these without measuring first and recording why.

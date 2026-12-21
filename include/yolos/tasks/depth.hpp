@@ -7,8 +7,12 @@
 //
 // The exported ONNX graph already contains the clamp, exp, log-affine
 // calibration and 4x upsample from Ultralytics' Depth head, so output0 is
-// dense metric depth in meters at the model input resolution. Postprocessing
-// is only: crop the letterbox padding, rescale to the original image size.
+// dense metric depth in meters at the model input resolution.
+//
+// Matching Ultralytics' DepthPredictor (scale_fill), the image is stretched to
+// the model input size without letterbox padding, and the map is resized back
+// with bilinear align_corners=True. Earlier versions letterboxed, so depth
+// values for the same image differ from theirs.
 //
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
@@ -65,9 +69,16 @@ public:
             return cv::Mat();
         }
 
+        // Stretch to the input size. Kept local: it may alias the caller's image.
+        cv::Mat stretched = image;
+        if (image.size() != inputShape_) {
+            cv::resize(image, stretched, inputShape_, 0, 0, cv::INTER_LINEAR);
+        }
+
+        // Already at the input size, so this only normalizes: no padding is added.
         cv::Size actualSize;
-        preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_,
-                                       actualSize, isDynamicInputShape_);
+        preprocessing::letterBoxToBlob(stretched, buffer_, inputChannels_, inputShape_,
+                                       actualSize, false);
 
         const std::vector<int64_t> inputTensorShape = {
             1, static_cast<int64_t>(inputChannels_), actualSize.height, actualSize.width
@@ -100,8 +111,8 @@ protected:
     // Pre-allocated buffer for inference (avoids per-frame allocations)
     mutable preprocessing::InferenceBuffer buffer_;
 
-    /// @brief Crop letterbox padding and rescale the dense map to the original size
-    /// @param originalSize Size of the un-letterboxed input image
+    /// @brief Resize the dense map back to the original size
+    /// @param originalSize Size of the input image before stretching
     /// @param outputTensors Tensors returned by runInference()
     /// @return CV_32FC1 depth in meters at @p originalSize
     cv::Mat postprocess(const cv::Size& originalSize,
@@ -119,12 +130,16 @@ protected:
         const int mapH = static_cast<int>(shape[2]);
         const int mapW = static_cast<int>(shape[3]);
 
-        // Wrap the tensor without copying; cv::resize makes the only copy.
+        // Wrap the tensor without copying; the resizes below make the copies.
         const cv::Mat mapView(mapH, mapW, CV_32FC1,
                               const_cast<float*>(outputTensors[0].GetTensorData<float>()));
 
+        // Two steps, as Ultralytics does: to the input size, then to the image size.
+        cv::Mat atInput;
+        preprocessing::resizeBilinearAlignCorners(mapView, atInput, inputShape_);
+
         cv::Mat result;
-        preprocessing::cropLetterboxAndResize(mapView, result, originalSize);
+        preprocessing::resizeBilinearAlignCorners(atInput, result, originalSize);
         return result;
     }
 
