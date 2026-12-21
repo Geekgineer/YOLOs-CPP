@@ -62,7 +62,9 @@ if(NOT DEFINED ONNXRUNTIME_DIR)
     endforeach()
 endif()
 
-if(NOT ONNXRUNTIME_DIR OR NOT EXISTS "${ONNXRUNTIME_DIR}/include")
+# The NMS suite (testTask 9) is pure geometry and builds without ONNX Runtime
+if(NOT testTask STREQUAL "9" AND
+   (NOT ONNXRUNTIME_DIR OR NOT EXISTS "${ONNXRUNTIME_DIR}/include"))
     message(FATAL_ERROR "ONNX Runtime not found. Set -DONNXRUNTIME_DIR=/path/to/onnxruntime")
 endif()
 
@@ -118,7 +120,7 @@ endif()
 # ============================================================================
 # Test Task Selection
 # ============================================================================
-option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth" STRING)
+option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 9=nms" STRING)
 message(STATUS "Selected test task: ${testTask}")
 
 set(detection_path "${CMAKE_SOURCE_DIR}/detection")
@@ -224,6 +226,18 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
 endif()
 
 # ============================================================================
+# NMS Tests
+# Self-contained: no models or ONNX Runtime needed.
+# ============================================================================
+set(NMS_TEST_EXES)
+if(testTask STREQUAL "5" OR testTask STREQUAL "9")
+    add_executable(test_nms
+        ${CMAKE_SOURCE_DIR}/nms/test_nms.cpp)
+
+    list(APPEND NMS_TEST_EXES test_nms)
+endif()
+
+# ============================================================================
 # Depth Tests
 # ============================================================================
 set(DEPTH_TEST_EXES)
@@ -315,6 +329,22 @@ foreach(target ${API_TEST_EXES})
 endforeach()
 
 # ============================================================================
+# Configure NMS Test Executables
+# ============================================================================
+foreach(target ${NMS_TEST_EXES})
+    message(STATUS "Adding NMS test target: ${target}")
+
+    # Only the modules nms.hpp uses, not all of OpenCV
+    target_link_libraries(${target} PRIVATE
+        opencv_core
+        opencv_imgproc
+        GTest::gtest_main
+    )
+
+    gtest_discover_tests(${target})
+endforeach()
+
+# ============================================================================
 # Configure Depth Test Executables (need ONNX Runtime for the estimator tests)
 # ============================================================================
 foreach(target ${DEPTH_TEST_EXES})
@@ -357,5 +387,6 @@ message(STATUS "=== Test Suite Configuration ===")
 message(STATUS "  Inference executables: ${INFERENCE_EXES}")
 message(STATUS "  Test executables: ${TEST_EXES}")
 message(STATUS "  API test executables: ${API_TEST_EXES}")
+message(STATUS "  NMS test executables: ${NMS_TEST_EXES}")
 message(STATUS "  Depth test executables: ${DEPTH_TEST_EXES}")
 message(STATUS "")
