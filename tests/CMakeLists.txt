@@ -62,8 +62,8 @@ if(NOT DEFINED ONNXRUNTIME_DIR)
     endforeach()
 endif()
 
-# The NMS suite (testTask 9) is pure geometry and builds without ONNX Runtime
-if(NOT testTask STREQUAL "9" AND
+# The NMS suite (testTask 10) is pure geometry and builds without ONNX Runtime
+if(NOT testTask STREQUAL "10" AND
    (NOT ONNXRUNTIME_DIR OR NOT EXISTS "${ONNXRUNTIME_DIR}/include"))
     message(FATAL_ERROR "ONNX Runtime not found. Set -DONNXRUNTIME_DIR=/path/to/onnxruntime")
 endif()
@@ -120,7 +120,7 @@ endif()
 # ============================================================================
 # Test Task Selection
 # ============================================================================
-option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 9=nms" STRING)
+option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 10=nms" STRING)
 message(STATUS "Selected test task: ${testTask}")
 
 set(detection_path "${CMAKE_SOURCE_DIR}/detection")
@@ -230,7 +230,7 @@ endif()
 # Self-contained: no models or ONNX Runtime needed.
 # ============================================================================
 set(NMS_TEST_EXES)
-if(testTask STREQUAL "5" OR testTask STREQUAL "9")
+if(testTask STREQUAL "5" OR testTask STREQUAL "10")
     add_executable(test_nms
         ${CMAKE_SOURCE_DIR}/nms/test_nms.cpp)
 

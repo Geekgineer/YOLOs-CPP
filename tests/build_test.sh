@@ -7,7 +7,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 # Default values
-TEST_TASK="${1:-0}"           # 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 9=nms
+TEST_TASK="${1:-0}"           # 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 10=nms
 ONNXRUNTIME_VERSION="${2:-1.20.1}"
 ONNXRUNTIME_GPU="${3:-0}"     # 0=CPU, 1=GPU
 
@@ -34,7 +34,7 @@ usage() {
     echo "                        6 = YOLOE open-vocabulary segmentation parity (vs Ultralytics)"
     echo "                        7 = API tests (batch inference + in-memory model loading)"
     echo "                        8 = Depth estimation (batch of dense-map tests)"
-    echo "                        9 = NMS (no models or ONNX Runtime needed)"
+    echo "                        10 = NMS (no models or ONNX Runtime needed)"
     echo "  ONNXRUNTIME_VERSION Version of ONNX Runtime (default: 1.20.1)"
     echo "  ONNXRUNTIME_GPU     0 = CPU, 1 = GPU (default: 0)"
     echo ""
@@ -157,7 +157,7 @@ echo "============================================"
 
 detect_platform
 # The NMS suite does not link ONNX Runtime
-if [[ "$TEST_TASK" != "9" ]]; then
+if [[ "$TEST_TASK" != "10" ]]; then
     download_onnxruntime
 fi
 build_project
