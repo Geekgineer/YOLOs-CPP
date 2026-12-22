@@ -223,6 +223,11 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
         ${api_path}/test_batch_and_memory.cpp)
 
     list(APPEND API_TEST_EXES test_api_batch_and_memory)
+
+    add_executable(test_api_model_io
+        ${api_path}/test_model_io.cpp)
+
+    list(APPEND API_TEST_EXES test_api_model_io)
 endif()
 
 # ============================================================================
