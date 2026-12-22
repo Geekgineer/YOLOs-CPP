@@ -29,6 +29,7 @@
 #include "yolos/core/session_base.hpp"
 #include "yolos/core/types.hpp"
 #include "yolos/core/utils.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace depth {
@@ -122,11 +123,9 @@ protected:
             return cv::Mat();
         }
 
-        const std::vector<int64_t> shape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
-        if (shape.size() != 4 || shape[1] != 1) {
-            throw std::runtime_error(
-                "Unexpected depth output shape. Expected [1, 1, H, W].");
-        }
+        const std::vector<int64_t> shape = outputs::checkedShape(
+            outputTensors[0], "depth map [1, 1, H, W]",
+            [](const std::vector<int64_t>& s) { return s.size() == 4 && s[1] == 1; });
 
         const int mapH = static_cast<int>(shape[2]);
         const int mapW = static_cast<int>(shape[3]);

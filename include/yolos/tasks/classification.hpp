@@ -29,6 +29,7 @@
 #include "yolos/core/version.hpp"
 #include "yolos/core/utils.hpp"
 #include "yolos/core/preprocessing.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace cls {
@@ -289,8 +290,8 @@ protected:
             return std::vector<ClassificationResult>(images.size());
         }
 
+        const std::vector<int64_t> outputShape = checkScores(outputTensors[0], images.size());
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
         const size_t scoresPerImage = outputShape.size() >= 2
             ? static_cast<size_t>(outputShape.back())
             : static_cast<size_t>(numClasses_);
@@ -431,20 +432,39 @@ protected:
 
     /// @brief Postprocess classification output
     ClassificationResult postprocess(const std::vector<Ort::Value>& outputTensors) {
+        checkScores(outputTensors[0], 1);
         return postprocessScores(outputTensors[0].GetTensorData<float>());
+    }
+
+    int numScores() const {
+        return numClasses_ > 0 ? numClasses_ : static_cast<int>(classNames_.size());
+    }
+
+    /// @brief Require float32 [batchSize, classes] (or [classes] for a lone row)
+    std::vector<int64_t> checkScores(const Ort::Value& tensor, size_t batchSize) const {
+        return outputs::checkedShape(
+            tensor, "[batch, classes]",
+            [&](const std::vector<int64_t>& s) {
+                if (s.empty()) return false;
+                const int64_t perImage = s.size() >= 2 ? s.back() : numClasses_;
+                int64_t total = 1;
+                for (const int64_t dim : s) total *= dim;
+                return perImage >= numScores() &&
+                       total == perImage * static_cast<int64_t>(batchSize);
+            });
     }
 
     /// @brief Turn one image's raw score row into a result
     /// @param rawOutput Pointer to this image's scores (numClasses_ floats)
     ClassificationResult postprocessScores(const float* rawOutput) {
-        int numScores = numClasses_ > 0 ? numClasses_ : static_cast<int>(classNames_.size());
-        if (numScores <= 0) return {};
+        const int count = numScores();
+        if (count <= 0) return {};
 
         // Find max score (YOLO classification ONNX export includes softmax, outputs are probabilities)
         int bestClassId = 0;
         float maxProb = rawOutput[0];
 
-        for (int i = 1; i < numScores; ++i) {
+        for (int i = 1; i < count; ++i) {
             if (rawOutput[i] > maxProb) {
                 maxProb = rawOutput[i];
                 bestClassId = i;

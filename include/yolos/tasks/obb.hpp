@@ -28,6 +28,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace obb {
@@ -218,8 +219,10 @@ protected:
                                        float confThreshold,
                                        float iouThreshold,
                                        int maxDet) {
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, 5+classes, detections] or [1, detections, 7]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && (s[2] == 7 || s[1] > 5); });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         // Detect output format based on shape:
         // YOLOv8/v11: [1, num_features, num_detections] - requires NMS

@@ -23,6 +23,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace seg {
@@ -260,18 +261,17 @@ protected:
             return results;
         }
 
+        const auto shape0 = outputs::checkedShape(
+            outputTensors[0], "[1, 4+classes+32, detections] or [1, detections, 38]",
+            [](const std::vector<int64_t>& s) {
+                return s.size() == 3 && s[0] >= 1 && (s[2] == 38 || s[1] > 36);
+            });
+        const auto shape1 = outputs::checkedShape(
+            outputTensors[1], "[1, 32, maskH, maskW]",
+            [](const std::vector<int64_t>& s) { return s.size() == 4 && s[0] >= 1 && s[1] == 32; });
         const float* output0 = outputTensors[0].GetTensorData<float>();
         const float* output1 = outputTensors[1].GetTensorData<float>();
 
-        auto shape0 = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
-        auto shape1 = outputTensors[1].GetTensorTypeAndShapeInfo().GetShape(); // [1, 32, maskH, maskW]
-
-        if (shape1.size() != 4 || shape1[1] != 32) {
-            throw std::runtime_error("Unexpected mask output shape. Expected [1, 32, maskH, maskW]");
-        }
-
-        // Detect YOLO26-seg format: [1, num_detections, 38] where dim2 == 38
-        // vs standard format: [1, num_features, num_detections] where dim1 > dim2
         const bool isV26Format = (shape0.size() == 3 && shape0[2] == 38);
 
         if (isV26Format) {

@@ -55,6 +55,40 @@ void expectBadImagesRejected(Single single, Batch batch) {
     }
 }
 
+/// The call must throw std::runtime_error reporting the actual type and shape.
+template <typename Call>
+void expectBadOutput(Call call, const std::string& actual) {
+    try {
+        call();
+        ADD_FAILURE() << "accepted " << actual;
+    } catch (const std::runtime_error& e) {
+        const std::string message = e.what();
+        EXPECT_NE(std::string::npos, message.find("got " + actual)) << message;
+    } catch (const std::exception& e) {
+        ADD_FAILURE() << "wrong exception for " << actual << ": " << e.what();
+    }
+}
+
+/// Both the single and the batched path of a detection-like model must reject it.
+template <typename Model>
+void expectBadDetectionOutput(const std::string& file, const std::string& actual) {
+    Model model(modelPath(file), "", false);
+    expectBadOutput([&] { model.detect(image()); }, actual);
+    expectBadOutput([&] { model.batchDetect({image(), image()}); }, actual);
+}
+
+void expectBadSegmentationOutput(const std::string& file, const std::string& actual) {
+    yolos::seg::YOLOSegDetector model(modelPath(file), "", false);
+    expectBadOutput([&] { model.segment(image()); }, actual);
+    expectBadOutput([&] { model.batchSegment({image(), image()}); }, actual);
+}
+
+void expectBadClassificationOutput(const std::string& file, const std::string& actual) {
+    yolos::cls::YOLOClassifier model(modelPath(file), "", false);
+    expectBadOutput([&] { model.classify(image()); }, actual);
+    expectBadOutput([&] { model.batchClassify({image(), image()}); }, actual);
+}
+
 } // namespace
 
 // ============================================================================
@@ -120,4 +154,85 @@ TEST(InputImageCheck, EmptyImagesAreNotReportedAsInvalidArgument) {
     EXPECT_NO_THROW(classifier.classify(cv::Mat()));
     yolos::depth::YOLODepthEstimator depth(modelPath("io_depth.onnx"), false);
     EXPECT_TRUE(depth.estimate(cv::Mat()).empty());
+}
+
+// ============================================================================
+// Output tensor checks
+// ============================================================================
+
+using Detector = yolos::det::YOLODetector;
+using Pose = yolos::pose::YOLOPoseDetector;
+using Obb = yolos::obb::YOLOOBBDetector;
+
+TEST(OutputCheck, DetectionFloat16) {
+    expectBadDetectionOutput<Detector>("io_det_fp16.onnx", "float16[1, 6, 100]");
+}
+
+TEST(OutputCheck, DetectionV7Float16) {
+    expectBadDetectionOutput<yolos::det::YOLOv7Detector>("io_det_fp16.onnx", "float16[1, 6, 100]");
+}
+
+TEST(OutputCheck, DetectionRank2) {
+    expectBadDetectionOutput<Detector>("io_det_rank2.onnx", "float32[1, 6]");
+}
+
+TEST(OutputCheck, DetectionWithoutClasses) {
+    expectBadDetectionOutput<Detector>("io_det_noclass.onnx", "float32[1, 4, 100]");
+}
+
+TEST(OutputCheck, DetectionV7WithoutClasses) {
+    expectBadDetectionOutput<Detector>("io_det_v7_noclass.onnx", "float32[1, 100, 5]");
+}
+
+TEST(OutputCheck, DetectionV10WrongColumns) {
+    expectBadDetectionOutput<yolos::det::YOLOv10Detector>("det_dynamic.onnx", "float32[1, 6, 100]");
+}
+
+TEST(OutputCheck, NasBoxes) {
+    expectBadDetectionOutput<Detector>("io_nas_badboxes.onnx", "float32[1, 100, 3]");
+}
+
+TEST(OutputCheck, NasScores) {
+    expectBadDetectionOutput<Detector>("io_nas_badscores.onnx", "float32[1, 50, 2]");
+}
+
+TEST(OutputCheck, SegmentationFloat16) {
+    expectBadSegmentationOutput("io_seg_fp16.onnx", "float16[1, ");
+}
+
+TEST(OutputCheck, SegmentationWithoutCoefficients) {
+    expectBadSegmentationOutput("io_seg_nocoeffs.onnx", "float32[1, 36, 100]");
+}
+
+TEST(OutputCheck, SegmentationPrototypes) {
+    expectBadSegmentationOutput("io_seg_badprotos.onnx", "float32[1, 16, 160, 160]");
+}
+
+TEST(OutputCheck, PoseFloat16) {
+    expectBadDetectionOutput<Pose>("io_pose_fp16.onnx", "float16[1, 56, 100]");
+}
+
+TEST(OutputCheck, PoseShape) {
+    expectBadDetectionOutput<Pose>("io_pose_badshape.onnx", "float32[1, 50, 100]");
+}
+
+TEST(OutputCheck, ObbFloat16) {
+    expectBadDetectionOutput<Obb>("io_obb_fp16.onnx", "float16[1, 20, 100]");
+}
+
+TEST(OutputCheck, ObbRank2) {
+    expectBadDetectionOutput<Obb>("io_obb_rank2.onnx", "float32[1, 20]");
+}
+
+TEST(OutputCheck, ClassificationFloat16) {
+    expectBadClassificationOutput("io_cls_fp16.onnx", "float16[");
+}
+
+TEST(OutputCheck, ClassificationRank4) {
+    expectBadClassificationOutput("io_cls_rank4.onnx", "float32[");
+}
+
+TEST(OutputCheck, DepthFloat16) {
+    yolos::depth::YOLODepthEstimator model(modelPath("io_depth_fp16.onnx"), false);
+    expectBadOutput([&] { model.estimate(image()); }, "float16[1, 1, 64, 64]");
 }

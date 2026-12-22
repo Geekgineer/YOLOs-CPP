@@ -24,6 +24,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace pose {
@@ -252,8 +253,12 @@ protected:
                                         const std::vector<Ort::Value>& outputTensors,
                                         float confThreshold,
                                         float iouThreshold) {
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, 56, detections] or [1, detections, 57]",
+            [](const std::vector<int64_t>& s) {
+                return s.size() == 3 && s[0] >= 1 && (s[2] == 57 || s[1] == 56);
+            });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         // Detect output format based on shape:
         // YOLOv8/v11: [1, 56, num_detections] - requires NMS
@@ -261,17 +266,12 @@ protected:
         const int expectedFeaturesV8 = 4 + 1 + NUM_KEYPOINTS * FEATURES_PER_KEYPOINT;  // 56
         const int expectedFeaturesV26 = 4 + 1 + 1 + NUM_KEYPOINTS * FEATURES_PER_KEYPOINT;  // 57
 
-        if (outputShape.size() == 3 && outputShape[2] == expectedFeaturesV26) {
+        if (outputShape[2] == expectedFeaturesV26) {
             // YOLO26 end-to-end format: [1, num_detections, 57]
             return postprocessV26(originalSize, resizedShape, rawOutput, outputShape, confThreshold);
-        } else if (outputShape.size() == 3 && outputShape[1] == expectedFeaturesV8) {
-            // YOLOv8/v11 format: [1, 56, num_detections]
-            return postprocessV8(originalSize, resizedShape, rawOutput, outputShape, confThreshold, iouThreshold);
-        } else {
-            std::cerr << "[ERROR] Unsupported pose model output shape: [" 
-                      << outputShape[0] << ", " << outputShape[1] << ", " << outputShape[2] << "]" << std::endl;
-            return {};
         }
+        // YOLOv8/v11 format: [1, 56, num_detections]
+        return postprocessV8(originalSize, resizedShape, rawOutput, outputShape, confThreshold, iouThreshold);
     }
 
     /// @brief Postprocess YOLOv8/v11 pose detection outputs (requires NMS)
