@@ -33,6 +33,10 @@ python3 make_synthetic_agnostic_nms_models.py models || {
     print_error "Failed to generate synthetic models"
     exit 1
 }
+python3 make_model_io_models.py models || {
+    print_error "Failed to generate model I/O test models"
+    exit 1
+}
 print_success "Synthetic models generated"
 
 # ============================================================================
@@ -49,5 +53,6 @@ cd build
 ./test_api_class_labels
 ./test_api_names_metadata
 ./test_api_agnostic_nms
+./test_api_model_io
 
 print_success "API tests completed!"

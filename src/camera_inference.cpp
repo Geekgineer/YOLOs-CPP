@@ -54,6 +54,7 @@
 #include <atomic>
 
 #include <opencv2/highgui/highgui.hpp>
+#include <opencv2/videoio.hpp>
 // #ifndef DEBUG_MODE
 // #define DEBUG_MODE
 // #endif

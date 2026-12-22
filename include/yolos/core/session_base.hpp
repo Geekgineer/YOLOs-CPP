@@ -9,7 +9,7 @@
 // ============================================================================
 
 #include <onnxruntime_cxx_api.h>
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 
 #include <algorithm>
 #include <iostream>
@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "yolos/core/onnx_metadata.hpp"
+#include "yolos/core/output_checks.hpp"
 #include "yolos/core/preprocessing.hpp"
 #include "yolos/core/utils.hpp"
 #include "yolos/core/version.hpp"
@@ -230,7 +231,9 @@ protected:
         views.reserve(batchOutputs.size());
 
         for (auto& tensor : batchOutputs) {
-            std::vector<int64_t> shape = tensor.GetTensorTypeAndShapeInfo().GetShape();
+            // Views reinterpret the data as float, so reject any other type here.
+            std::vector<int64_t> shape = outputs::checkedShape(
+                tensor, "outputs", [](const std::vector<int64_t>&) { return true; });
             float* data = tensor.GetTensorMutableData<float>();
 
             // Outputs whose leading dimension is not the batch cannot be sliced;
