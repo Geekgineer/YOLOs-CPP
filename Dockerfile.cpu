@@ -4,7 +4,8 @@
 # Lightweight CPU-only build for systems without NVIDIA GPU
 #
 # Build: docker build -t yolos-cpp:cpu -f Dockerfile.cpu .
-# Run:   docker run --rm -it yolos-cpp:cpu
+# Run:   docker run --rm -v "$PWD/models:/app/models" yolos-cpp:cpu
+#        (models/ must contain yolo11n.onnx; see Dockerize.md)
 # ============================================================================
 
 # -----------------------------------------------------------------------------
@@ -25,12 +26,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /build
 
-# Download CPU version of ONNX Runtime
+# Download CPU version of ONNX Runtime for this architecture (x64 or aarch64)
 ARG ONNXRUNTIME_VERSION=1.20.1
-RUN wget -q https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz \
-    && tar -xzf onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz \
-    && mv onnxruntime-linux-x64-${ONNXRUNTIME_VERSION} /opt/onnxruntime \
-    && rm onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz
+RUN arch=$(uname -m | sed 's/x86_64/x64/') \
+    && name=onnxruntime-linux-${arch}-${ONNXRUNTIME_VERSION} \
+    && wget -q https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${name}.tgz \
+    && tar -xzf ${name}.tgz \
+    && mv ${name} /opt/onnxruntime \
+    && rm ${name}.tgz
 
 COPY . /build/src
 
@@ -61,14 +64,21 @@ COPY --from=builder /opt/onnxruntime/lib /opt/onnxruntime/lib
 COPY --from=builder /build/src/build/image_inference /app/
 COPY --from=builder /build/src/build/video_inference /app/
 COPY --from=builder /build/src/build/camera_inference /app/
+COPY --from=builder /build/src/build/batch_image_inference /app/
 COPY --from=builder /build/src/models /app/models
 COPY --from=builder /build/src/data /app/data
+COPY scripts/docker-run.sh /app/
 
 ENV LD_LIBRARY_PATH=/opt/onnxruntime/lib:$LD_LIBRARY_PATH
 WORKDIR /app
 
-ENV INFERENCE_TARGET=image_inference
-CMD ./${INFERENCE_TARGET} models/yolo11n.onnx data/dog.jpg models/coco.names
+# What docker-run.sh runs. The default needs no display.
+ENV INFERENCE_TARGET=batch_image_inference
+ENV MODEL_PATH=models/yolo11n.onnx
+ENV INPUT_PATH=data/dog.jpg
+ENV LABELS_PATH=models/coco.names
+ENV OUTPUT_PATH=data/output.mp4
+CMD ["./docker-run.sh"]
 
 LABEL maintainer="YOLOs-CPP Team <https://github.com/Geekgineer/YOLOs-CPP>"
 LABEL version="2.0.0"

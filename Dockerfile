@@ -4,8 +4,8 @@
 # Multi-stage build for optimized image size and caching
 #
 # Build: docker build -t yolos-cpp .
-# Run:   docker run --rm -it yolos-cpp
-# GPU:   docker run --gpus all --rm -it yolos-cpp
+# Run:   docker run --gpus all --rm -v "$PWD/models:/app/models" yolos-cpp
+#        (models/ must contain yolo11n.onnx; see Dockerize.md)
 # ============================================================================
 
 # -----------------------------------------------------------------------------
@@ -66,6 +66,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libopencv-highgui4.5d \
     libgtk-3-0 \
     libcanberra-gtk3-module \
+    libcudnn9-cuda-12 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy ONNX Runtime libraries
@@ -81,6 +82,7 @@ COPY --from=builder /build/src/build/batch_image_inference /app/
 # Copy models and data
 COPY --from=builder /build/src/models /app/models
 COPY --from=builder /build/src/data /app/data
+COPY scripts/docker-run.sh /app/
 
 # Set library path
 ENV LD_LIBRARY_PATH=/opt/onnxruntime/lib:$LD_LIBRARY_PATH
@@ -88,18 +90,19 @@ ENV LD_LIBRARY_PATH=/opt/onnxruntime/lib:$LD_LIBRARY_PATH
 # Set working directory
 WORKDIR /app
 
-# Default inference target
-ENV INFERENCE_TARGET=image_inference
+# What docker-run.sh runs. The default needs no display.
+ENV INFERENCE_TARGET=batch_image_inference
 ENV MODEL_PATH=models/yolo11n.onnx
 ENV INPUT_PATH=data/dog.jpg
 ENV LABELS_PATH=models/coco.names
+ENV OUTPUT_PATH=data/output.mp4
 
 # Healthcheck
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD test -f /app/${INFERENCE_TARGET} || exit 1
 
 # Default command
-CMD ./${INFERENCE_TARGET} ${MODEL_PATH} ${INPUT_PATH} ${LABELS_PATH}
+CMD ["./docker-run.sh"]
 
 # -----------------------------------------------------------------------------
 # Labels
