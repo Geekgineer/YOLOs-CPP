@@ -6,7 +6,7 @@
 <h3 align="center">Production-Ready YOLO Inference Engine for C++</h3>
 
 <p align="center">
-  <em>A blazing-fast, unified C++ inference library for the entire YOLO family</em>
+  <em>One C++ API for YOLOv5 through YOLO26: detection, segmentation, pose, OBB, classification and depth, on CPU or NVIDIA GPU</em>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 <p align="center">
   <a href="#-quick-start">Quick Start</a> · 
   <a href="#-features">Features</a> · 
-  <a href="#-supported-models">Models</a> · 
+  <a href="#supported-models">Models</a> · 
   <a href="#-api-reference">API</a> · 
   <a href="#-benchmarks">Benchmarks</a> · 
   <a href="docs/guides/getting-started.md">Docs</a>
@@ -77,7 +77,7 @@ YOLOs-CPP unifies everything under one roof:
 |--------------|-------------|
 | **Unified API** | Same interface for YOLOv5 through YOLO26 |
 | **All Tasks** | Detection, Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 50 Ultralytics-parity tests + 62 self-contained tests, CI/CD pipeline |
+| **Battle-Tested** | 50 Ultralytics-parity tests + 92 self-contained tests, CI/CD pipeline |
 | **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
 | **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
 | **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
@@ -425,8 +425,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 27 of the 62 need
-nothing but the compiler; the other 35 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 50 of the 92 need
+nothing but the compiler; the other 42 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -435,10 +435,11 @@ nothing but the compiler; the other 35 use Python only to generate a synthetic m
 | Pose | 7 | — | 7 | ✅ |
 | OBB | 7 | — | 7 | ✅ |
 | Classification | 6 | 7 | 13 | ✅ |
-| Depth | 7 | 25 | 32 | ✅ |
+| Depth | 7 | 34 | 41 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
-| API (batch + in-memory) | — | 27 | 27 | ✅ |
-| **Total** | **50** | **62** | **112** | ✅ |
+| API (batch + in-memory) | — | 32 | 32 | ✅ |
+| NMS | — | 16 | 16 | ✅ |
+| **Total** | **50** | **92** | **142** | ✅ |
 
 Each suite runs as its own CI job across the eight tasks above.
 
