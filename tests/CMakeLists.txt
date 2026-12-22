@@ -224,6 +224,20 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
 
     list(APPEND API_TEST_EXES test_api_batch_and_memory)
 
+    add_executable(test_api_yolov7_confidence
+        ${api_path}/test_yolov7_confidence.cpp)
+    list(APPEND API_TEST_EXES test_api_yolov7_confidence)
+
+    add_executable(test_api_class_labels
+        ${api_path}/test_class_labels.cpp)
+    list(APPEND API_TEST_EXES test_api_class_labels)
+    add_executable(test_api_names_metadata
+        ${api_path}/test_names_metadata.cpp)
+    list(APPEND API_TEST_EXES test_api_names_metadata)
+    add_executable(test_api_agnostic_nms
+        ${api_path}/test_agnostic_nms.cpp)
+    list(APPEND API_TEST_EXES test_api_agnostic_nms)
+
     add_executable(test_api_model_io
         ${api_path}/test_model_io.cpp)
 

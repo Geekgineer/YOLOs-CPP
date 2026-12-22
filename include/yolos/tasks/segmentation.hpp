@@ -11,7 +11,8 @@
 // 2- Mohamed Samir, www.linkedin.com/in/mohamed-samir-7a730b237/
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
 #include <vector>
 #include <string>
 #include <memory>
@@ -177,11 +178,7 @@ public:
                            const std::vector<Segmentation>& results,
                            float maskAlpha = 0.5f) const {
         for (const auto& seg : results) {
-            if (seg.classId < 0 || static_cast<size_t>(seg.classId) >= classNames_.size()) {
-                continue;
-            }
-            
-            const cv::Scalar& color = classColors_[seg.classId % classColors_.size()];
+            const cv::Scalar& color = drawing::classColor(classColors_, seg.classId);
 
             // Draw mask
             if (!seg.mask.empty()) {
@@ -189,7 +186,7 @@ public:
             }
 
             // Draw bounding box and label
-            std::string label = classNames_[seg.classId] + ": " +
+            std::string label = drawing::classLabel(classNames_, seg.classId) + ": " +
                                std::to_string(static_cast<int>(seg.conf * 100)) + "%";
             drawing::drawBoundingBox(image, seg.box, label, color);
         }
@@ -200,10 +197,7 @@ public:
                        const std::vector<Segmentation>& results,
                        float maskAlpha = 0.5f) const {
         for (const auto& seg : results) {
-            if (seg.classId < 0 || static_cast<size_t>(seg.classId) >= classNames_.size()) {
-                continue;
-            }
-            const cv::Scalar& color = classColors_[seg.classId % classColors_.size()];
+            const cv::Scalar& color = drawing::classColor(classColors_, seg.classId);
             if (!seg.mask.empty()) {
                 drawing::drawSegmentationMask(image, seg.mask, color, maskAlpha);
             }

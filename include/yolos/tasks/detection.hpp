@@ -9,7 +9,7 @@
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 #include <vector>
 #include <string>
 #include <memory>
@@ -174,24 +174,20 @@ public:
     /// @param detections Vector of detections
     void drawDetections(cv::Mat& image, const std::vector<Detection>& detections) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBox(image, det.box, label, color);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBox(image, det.box, label, color);
         }
     }
 
     /// @brief Draw detections with semi-transparent mask fill
     void drawDetectionsWithMask(cv::Mat& image, const std::vector<Detection>& detections, float alpha = 0.4f) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
         }
     }
 
@@ -211,6 +207,17 @@ public:
 protected:
     YOLOVersion version_{YOLOVersion::Auto};
     bool agnosticNms_{false};
+
+    /// @brief Class-aware NMS, or class-agnostic (across all classes) if enabled
+    void applyNms(const std::vector<BoundingBox>& boxes, const std::vector<float>& confs,
+                  const std::vector<int>& classIds, float confThreshold, float iouThreshold,
+                  std::vector<int>& indices) const {
+        if (agnosticNms_) {
+            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
+        } else {
+            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        }
+    }
     std::vector<std::string> classNames_;
     std::vector<cv::Scalar> classColors_;
     
@@ -346,14 +353,8 @@ protected:
             }
         }
 
-        // Class-agnostic NMS merges overlapping boxes across all classes (for large vocabularies).
-        // Class-aware batched NMS uses per-class offsets to prevent cross-class suppression.
         std::vector<int> indices;
-        if (agnosticNms_) {
-            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
-        } else {
-            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
-        }
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -414,6 +415,10 @@ protected:
                 }
             }
 
+            // As in YOLOv7: a single-class model does not train its class score
+            const float confidence = numClasses > 1 ? objConf * maxScore : objConf;
+            if (confidence <= confThreshold) continue;
+
             // Convert and descale in one step
             const float left = (centerX - width * 0.5f - padX) * invScale;
             const float top = (centerY - height * 0.5f - padY) * invScale;
@@ -425,12 +430,12 @@ protected:
             box.height = utils::clamp(static_cast<int>(height * invScale), 1, originalSize.height - box.y);
 
             boxes.push_back(box);
-            confs.push_back(objConf);
+            confs.push_back(confidence);
             classIds.push_back(classId);
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -552,7 +557,7 @@ protected:
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {

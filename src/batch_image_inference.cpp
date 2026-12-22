@@ -21,6 +21,7 @@
  */
 
 #include <opencv2/highgui/highgui.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
