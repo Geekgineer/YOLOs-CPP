@@ -227,6 +227,10 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
     add_executable(test_api_yolov7_confidence
         ${api_path}/test_yolov7_confidence.cpp)
     list(APPEND API_TEST_EXES test_api_yolov7_confidence)
+
+    add_executable(test_api_class_labels
+        ${api_path}/test_class_labels.cpp)
+    list(APPEND API_TEST_EXES test_api_class_labels)
 endif()
 
 # ============================================================================

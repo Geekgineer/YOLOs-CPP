@@ -42,5 +42,6 @@ print_header "Running API Tests"
 cd build
 ./test_api_batch_and_memory
 ./test_api_yolov7_confidence
+./test_api_class_labels
 
 print_success "API tests completed!"

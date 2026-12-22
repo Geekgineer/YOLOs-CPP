@@ -162,24 +162,20 @@ public:
     /// @param detections Vector of detections
     void drawDetections(cv::Mat& image, const std::vector<Detection>& detections) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBox(image, det.box, label, color);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBox(image, det.box, label, color);
         }
     }
 
     /// @brief Draw detections with semi-transparent mask fill
     void drawDetectionsWithMask(cv::Mat& image, const std::vector<Detection>& detections, float alpha = 0.4f) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
         }
     }
 

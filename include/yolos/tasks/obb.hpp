@@ -161,12 +161,10 @@ public:
                         const std::vector<OBBResult>& results,
                         int thickness = 2) const {
         for (const auto& det : results) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawOrientedBoundingBox(image, det.box, label, color, thickness);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawOrientedBoundingBox(image, det.box, label, color, thickness);
         }
     }
 
