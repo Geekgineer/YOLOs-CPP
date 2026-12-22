@@ -1,3 +1,8 @@
+---
+title: Install and build on Linux, macOS and Windows
+description: "Build YOLOs-CPP with CMake, export a YOLO model to ONNX and run it in C++ on CPU or NVIDIA GPU."
+---
+
 # Installation Guide
 
 This guide covers system requirements, build options, and troubleshooting for YOLOs-CPP.
@@ -19,8 +24,8 @@ This guide covers system requirements, build options, and troubleshooting for YO
 | Component | Requirement |
 |-----------|-------------|
 | **NVIDIA GPU** | Compute Capability 5.0+ |
-| **CUDA Toolkit** | 11.0 or higher |
-| **cuDNN** | 8.0+ (recommended) |
+| **CUDA Toolkit** | 12.x |
+| **cuDNN** | 9.x |
 
 ## Quick Install
 
@@ -39,6 +44,20 @@ cd YOLOs-CPP
 ### Windows
 
 See [Windows Setup Guide](../YOLOs-CPP_on_Windows_11.md) for detailed Windows instructions.
+
+### Run Your First Model
+
+Model files are not included in the repository. Export one with Ultralytics, then run it:
+
+```bash
+pip install ultralytics onnx
+yolo export model=yolo11n.pt format=onnx opset=12
+mv yolo11n.onnx models/
+
+./build/image_inference models/yolo11n.onnx data/dog.jpg models/coco.names
+```
+
+A window opens with the detections. Press any key to close it.
 
 ## Manual Build
 
@@ -78,13 +97,15 @@ cmake .. \
   -DCMAKE_BUILD_TYPE=Release
 
 # Compile
-make -j$(nproc)
+cmake --build . --parallel 4
 ```
 
 ### Step 4: Verify Installation
 
+After [exporting a model](#run-your-first-model):
+
 ```bash
-./image_inference ../models/yolo11n.onnx ../data/dog.jpg
+./image_inference ../models/yolo11n.onnx ../data/dog.jpg ../models/coco.names
 ```
 
 ## Build Options
@@ -100,12 +121,16 @@ make -j$(nproc)
 ```bash
 # CPU
 docker build -f Dockerfile.cpu -t yolos-cpp:cpu .
-docker run --rm -it yolos-cpp:cpu
+docker run --rm -v "$PWD/models:/app/models" yolos-cpp:cpu
 
-# GPU (requires nvidia-docker)
+# GPU (requires the NVIDIA Container Toolkit)
 docker build -t yolos-cpp:gpu .
-docker run --gpus all --rm -it yolos-cpp:gpu
+docker run --rm --gpus all -v "$PWD/models:/app/models" yolos-cpp:gpu
 ```
+
+`models/` must contain `yolo11n.onnx`. See the
+[Docker guide](https://github.com/Geekgineer/YOLOs-CPP/blob/main/Dockerize.md) for videos,
+cameras and other settings.
 
 ## Troubleshooting
 
@@ -195,14 +220,6 @@ See [Windows Setup Guide](../YOLOs-CPP_on_Windows_11.md) for complete instructio
 # Install dependencies
 brew install cmake opencv
 
-# Download ONNX Runtime (Apple Silicon)
-wget https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-osx-arm64-1.20.1.tgz
-tar -xzf onnxruntime-osx-arm64-1.20.1.tgz
-
-# Build
-mkdir build && cd build
-cmake .. -DONNXRUNTIME_DIR=../onnxruntime-osx-arm64-1.20.1
-make -j$(sysctl -n hw.ncpu)
+# Download ONNX Runtime for this Mac and build (CPU only)
+./build.sh 1.20.1 0
 ```
-
-For Intel Macs, use `onnxruntime-osx-x86_64-1.20.1.tgz`.

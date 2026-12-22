@@ -149,13 +149,13 @@ auto segs_pf = det_pf.segment(frame);
 det.setClasses({"person", "car", "bus", "bicycle", "motorcycle", "truck"});
 
 // ── Detection only (no masks): export a YOLOE *detection* checkpoint to ONNX, then:
-// YOLOEDetector det_only("models/my_yoloe_det.onnx", {"person", "car"});
+// YOLOEDetector det_only("models/my_yoloe_det.onnx", std::vector<std::string>{"person", "car"});
 // auto dets = det_only.detect(frame);
 
 // ── Factory helper ──────────────────────────────────────────────────────────
 auto p = createYOLOESegDetector(
     "models/yoloe-26l-seg-text.onnx",
-    {"person", "bus"},
+    std::vector<std::string>{"person", "bus"},  // spell out the type: {"a", "b"} alone is ambiguous
     /*useGPU=*/true,
     /*agnosticNms=*/true
 );
@@ -268,6 +268,16 @@ with open("models/lvis.names", "w") as f:
 | YOLOv11n-cls | 1.6M | 70.0% |
 | YOLO26n-cls | 1.5M | 71.2% |
 
+### Semantic Segmentation
+
+YOLO26 only, for example `yolo26n-sem`. The exported model returns one class ID per pixel.
+See [the example](../examples/examples.md#semantic-segmentation).
+
+### Depth Estimation
+
+YOLO26 only, for example `yolo26n-depth`. The exported model returns the distance of every
+pixel in meters. See [the example](../examples/examples.md#depth-estimation).
+
 ## Exporting to ONNX
 
 ### Using Ultralytics
@@ -314,24 +324,22 @@ python models/export_onnx.py
 | `Dota.names` | 15 | Aerial/satellite OBB |
 | `imagenet_classes.txt` | 1000 | Classification |
 
+Depth models need no label file. For semantic segmentation, pass an empty path to use the class
+names stored in the model.
+
 ## Model Paths
 
-```cpp
-// Detection
-"models/yolo11n.onnx"
+The examples in these guides use the names that `model.export()` gives the files:
 
-// Segmentation
-"models/yolo11n-seg.onnx"
-
-// Pose
-"models/yolo11n-pose.onnx"
-
-// OBB
-"models/yolo11n-obb.onnx"
-
-// Classification
-"models/yolo11n-cls.onnx"
-```
+| Task | Path |
+|------|------|
+| Detection | `models/yolo11n.onnx` |
+| Segmentation | `models/yolo11n-seg.onnx` |
+| Semantic segmentation | `models/yolo26n-sem.onnx` |
+| Pose | `models/yolo11n-pose.onnx` |
+| OBB | `models/yolo11n-obb.onnx` |
+| Classification | `models/yolo11n-cls.onnx` |
+| Depth | `models/yolo26n-depth.onnx` |
 
 ## Quantization
 

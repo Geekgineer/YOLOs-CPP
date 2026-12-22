@@ -20,6 +20,8 @@ include/yolos/
 │   ├── pose.hpp            # YOLOPoseDetector
 │   ├── obb.hpp             # YOLOOBBDetector
 │   ├── classification.hpp  # YOLOClassifier
+│   ├── semantic.hpp        # YOLOSemanticSegmenter
+│   ├── depth.hpp           # YOLODepthEstimator
 │   └── yoloe.hpp           # YOLOEDetector, YOLOESegDetector (open-vocabulary)
 └── yolos.hpp               # Master include
 ```
@@ -29,19 +31,19 @@ include/yolos/
 ### Preprocessing (`preprocessing.hpp`)
 
 ```cpp
-// Letterbox with padding
-cv::Mat blob = yolos::preprocessing::letterBoxToBlob(
-    image,
-    cv::Size(640, 640),
-    scalePad  // Returns scale and padding info
-);
+// Resize with padding into a normalized RGB blob in CHW order
+std::vector<float> blob;
+cv::Size actualSize;
+yolos::preprocessing::letterBoxToBlob(image, blob, /*targetChannels=*/3,
+                                      cv::Size(640, 640), actualSize);
 ```
 
 ### NMS (`nms.hpp`)
 
 ```cpp
-// Class-aware batched NMS
-std::vector<int> indices;
+// Class-aware NMS: boxes of different classes never suppress each other
+std::vector<cv::Rect2f> boxes;  // with one score and class ID per box
+std::vector<int> indices;       // the boxes to keep
 yolos::nms::NMSBoxesFBatched(
     boxes, scores, classIds,
     confThreshold, iouThreshold,
@@ -53,8 +55,9 @@ yolos::nms::NMSBoxesFBatched(
 
 ```cpp
 yolos::drawing::drawBoundingBox(image, box, label, color);
-yolos::drawing::drawMask(image, mask, color, alpha);
-yolos::drawing::drawKeypoints(image, keypoints);
+yolos::drawing::drawSegmentationMask(image, mask, color, alpha);
+yolos::drawing::drawPoseSkeleton(image, keypoints, yolos::getPoseSkeleton());
+yolos::drawing::drawDepthMap(image, depth);
 ```
 
 ## Adding a New YOLO Version
@@ -64,13 +67,14 @@ yolos::drawing::drawKeypoints(image, keypoints);
 ```cpp
 // include/yolos/core/version.hpp
 enum class YOLOVersion {
-    V5, V6, V7, V8, V9, V10, V11, V12, V26,
+    Auto, V7, V8, V10, V11, V12, V26, NAS,
     VNew  // Add your version
 };
 ```
 
 ### Step 2: Implement Postprocessing
 
+<!-- not compiled -->
 ```cpp
 // include/yolos/tasks/detection.hpp
 void postprocessVNew(/* params */) {
@@ -82,6 +86,7 @@ void postprocessVNew(/* params */) {
 
 ### Step 3: Update Factory
 
+<!-- not compiled -->
 ```cpp
 switch (version) {
     case YOLOVersion::VNew:
@@ -190,6 +195,12 @@ cd tests
 ./build_test.sh 2  # Segmentation
 ./build_test.sh 3  # Pose
 ./build_test.sh 4  # OBB
+./build_test.sh 5  # All tasks
+./build_test.sh 6  # YOLOE
+./build_test.sh 7  # API: batches, loading from memory
+./build_test.sh 8  # Depth
+./build_test.sh 9  # Semantic segmentation
+./build_test.sh 10 # NMS
 ```
 
 ## Benchmarking

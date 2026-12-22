@@ -55,6 +55,7 @@ cd tests && ./test_all.sh
 
 ### Example
 
+<!-- not compiled -->
 ```cpp
 /// @brief Detect objects in an image
 /// @param image Input image (BGR format)
@@ -103,6 +104,17 @@ refactor: simplify preprocessing pipeline
 
 ## Testing
 
+### Check the Documentation
+
+CI compiles the C++ snippets in every Markdown file. Run the same check with:
+
+```bash
+python3 scripts/check_doc_snippets.py <path to ONNX Runtime>/include
+```
+
+If a snippet is a declaration listing or a template rather than code to paste, put
+`<!-- not compiled -->` on the line above it.
+
 ### Run All Tests
 
 ```bash
@@ -118,6 +130,11 @@ cd tests
 ./test_pose.sh
 ./test_obb.sh
 ./test_classification.sh
+./test_yoloe.sh
+./test_api.sh
+./test_depth.sh
+./test_semantic.sh
+./test_nms.sh
 ```
 
 ### Add New Tests

@@ -11,8 +11,8 @@ cd tests
 ./test_all.sh
 ```
 
-Expected output: all eight suites pass — 107 tests total (50 Ultralytics-parity,
-57 self-contained). CI runs the same eight suites as a matrix, one job per task.
+Expected output: all ten suites pass — 212 tests total (56 Ultralytics-parity,
+156 self-contained). CI runs the same ten suites as a matrix, one job per task.
 
 ### 2. Run Benchmarks (Optional)
 
@@ -35,7 +35,8 @@ The README release badge is `shields.io/github/v/release`, which reads the lates
 tag from the GitHub API. It needs no edit; it updates itself once the tag is pushed.
 
 Do update the README **Latest News** list and, if the test counts changed, the
-**Testing** table — those are hand-maintained.
+numbers in the README **Testing** section and the table in `tests/README.md` —
+those are hand-maintained.
 
 ### 4. Prepare Model Assets
 
@@ -47,7 +48,7 @@ and only the first group needs a release asset:
 | Detection, Segmentation, Pose, OBB, Classification | `v1.0.0-models` release assets, via `tests/*/models/download_test_models.sh` |
 | Depth | Ultralytics assets directly (`YOLO('yolo26n-depth.pt')`) |
 | YOLOE | Exported on the fly by `tests/yoloe/models/export_yoloe_test_onnx.py` |
-| API (batch + in-memory) | Synthetic ONNX built at test time by `tests/api/models/make_synthetic_models.py` |
+| API (batch + in-memory) | Synthetic ONNX built at test time by `tests/api/make_synthetic_models.py` |
 
 So a new model-assets release is only needed when the **detection, segmentation,
 pose, OBB or classification** weight sets change. To build one:
@@ -140,8 +141,8 @@ user's numbers without any compile error to warn them.
 
 ### Performance
 <copy from README.md "Benchmarks", or regenerate with benchmarks/auto_bench.sh.
-Keep the device label attached to each number: the README figures are RTX 3060
-GPU except where the row says CPU.>
+Keep the device label attached to each number: the README figures are
+from a laptop CPU at 320×320.>
 
 ### Testing
 - <N> tests across <M> suites (<parity> Ultralytics-parity, <self> self-contained)
