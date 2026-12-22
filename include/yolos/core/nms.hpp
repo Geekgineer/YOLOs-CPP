@@ -20,21 +20,21 @@
 namespace yolos {
 namespace nms {
 
+namespace detail {
+
 // ============================================================================
-// Standard NMS for Axis-Aligned Bounding Boxes
+// Shared Suppression Loops
 // ============================================================================
 
-/// @brief Perform Non-Maximum Suppression on bounding boxes
-/// @param boxes Vector of bounding boxes
-/// @param scores Vector of confidence scores
-/// @param scoreThreshold Minimum score to consider
-/// @param nmsThreshold IoU threshold for suppression
-/// @param[out] indices Output indices of boxes that survived NMS
-inline void NMSBoxes(const std::vector<BoundingBox>& boxes,
-                     const std::vector<float>& scores,
-                     float scoreThreshold,
-                     float nmsThreshold,
-                     std::vector<int>& indices) {
+/// @brief Greedy NMS over axis-aligned boxes (BoundingBox or cv::Rect2f)
+/// @param canSuppress Predicate (keptIdx, otherIdx): may the kept box suppress the other?
+template <typename Box, typename CanSuppress>
+inline void suppressAxisAligned(const std::vector<Box>& boxes,
+                                const std::vector<float>& scores,
+                                float scoreThreshold,
+                                float nmsThreshold,
+                                std::vector<int>& indices,
+                                CanSuppress canSuppress) {
     indices.clear();
 
     const size_t numBoxes = boxes.size();
@@ -76,7 +76,7 @@ inline void NMSBoxes(const std::vector<BoundingBox>& boxes,
 
         indices.push_back(currentIdx);
 
-        const BoundingBox& currentBox = boxes[currentIdx];
+        const Box& currentBox = boxes[currentIdx];
         const float x1_max = static_cast<float>(currentBox.x);
         const float y1_max = static_cast<float>(currentBox.y);
         const float x2_max = static_cast<float>(currentBox.x + currentBox.width);
@@ -85,11 +85,11 @@ inline void NMSBoxes(const std::vector<BoundingBox>& boxes,
 
         for (size_t j = i + 1; j < sortedIndices.size(); ++j) {
             int compareIdx = sortedIndices[j];
-            if (suppressed[compareIdx]) {
+            if (suppressed[compareIdx] || !canSuppress(currentIdx, compareIdx)) {
                 continue;
             }
 
-            const BoundingBox& compareBox = boxes[compareIdx];
+            const Box& compareBox = boxes[compareIdx];
             const float x1 = std::max(x1_max, static_cast<float>(compareBox.x));
             const float y1 = std::max(y1_max, static_cast<float>(compareBox.y));
             const float x2 = std::min(x2_max, static_cast<float>(compareBox.x + compareBox.width));
@@ -113,6 +113,27 @@ inline void NMSBoxes(const std::vector<BoundingBox>& boxes,
     }
 }
 
+} // namespace detail
+
+// ============================================================================
+// Standard NMS for Axis-Aligned Bounding Boxes
+// ============================================================================
+
+/// @brief Perform Non-Maximum Suppression on bounding boxes
+/// @param boxes Vector of bounding boxes
+/// @param scores Vector of confidence scores
+/// @param scoreThreshold Minimum score to consider
+/// @param nmsThreshold IoU threshold for suppression
+/// @param[out] indices Output indices of boxes that survived NMS
+inline void NMSBoxes(const std::vector<BoundingBox>& boxes,
+                     const std::vector<float>& scores,
+                     float scoreThreshold,
+                     float nmsThreshold,
+                     std::vector<int>& indices) {
+    detail::suppressAxisAligned(boxes, scores, scoreThreshold, nmsThreshold, indices,
+                                [](int, int) { return true; });
+}
+
 // ============================================================================
 // Float-Precision NMS for Letterbox Coordinates
 // ============================================================================
@@ -128,82 +149,8 @@ inline void NMSBoxesF(const std::vector<cv::Rect2f>& boxes,
                       float scoreThreshold,
                       float nmsThreshold,
                       std::vector<int>& indices) {
-    indices.clear();
-
-    const size_t numBoxes = boxes.size();
-    if (numBoxes == 0) {
-        return;
-    }
-
-    // Step 1: Filter boxes by score threshold and create sorted indices
-    std::vector<int> sortedIndices;
-    sortedIndices.reserve(numBoxes);
-    for (size_t i = 0; i < numBoxes; ++i) {
-        if (scores[i] >= scoreThreshold) {
-            sortedIndices.push_back(static_cast<int>(i));
-        }
-    }
-
-    if (sortedIndices.empty()) {
-        return;
-    }
-
-    // Sort by score in descending order
-    std::sort(sortedIndices.begin(), sortedIndices.end(),
-              [&scores](int a, int b) { return scores[a] > scores[b]; });
-
-    // Step 2: Precompute areas
-    std::vector<float> areas(numBoxes, 0.0f);
-    for (size_t i = 0; i < numBoxes; ++i) {
-        areas[i] = boxes[i].width * boxes[i].height;
-    }
-
-    // Step 3: Suppression
-    std::vector<bool> suppressed(numBoxes, false);
-
-    for (size_t i = 0; i < sortedIndices.size(); ++i) {
-        int currentIdx = sortedIndices[i];
-        if (suppressed[currentIdx]) {
-            continue;
-        }
-
-        indices.push_back(currentIdx);
-
-        const cv::Rect2f& currentBox = boxes[currentIdx];
-        const float x1_max = currentBox.x;
-        const float y1_max = currentBox.y;
-        const float x2_max = currentBox.x + currentBox.width;
-        const float y2_max = currentBox.y + currentBox.height;
-        const float areaCurrent = areas[currentIdx];
-
-        for (size_t j = i + 1; j < sortedIndices.size(); ++j) {
-            int compareIdx = sortedIndices[j];
-            if (suppressed[compareIdx]) {
-                continue;
-            }
-
-            const cv::Rect2f& compareBox = boxes[compareIdx];
-            const float x1 = std::max(x1_max, compareBox.x);
-            const float y1 = std::max(y1_max, compareBox.y);
-            const float x2 = std::min(x2_max, compareBox.x + compareBox.width);
-            const float y2 = std::min(y2_max, compareBox.y + compareBox.height);
-
-            const float interWidth = x2 - x1;
-            const float interHeight = y2 - y1;
-
-            if (interWidth <= 0 || interHeight <= 0) {
-                continue;
-            }
-
-            const float intersection = interWidth * interHeight;
-            const float unionArea = areaCurrent + areas[compareIdx] - intersection;
-            const float iou = (unionArea > 0.0f) ? (intersection / unionArea) : 0.0f;
-
-            if (iou > nmsThreshold) {
-                suppressed[compareIdx] = true;
-            }
-        }
-    }
+    detail::suppressAxisAligned(boxes, scores, scoreThreshold, nmsThreshold, indices,
+                                [](int, int) { return true; });
 }
 
 /// @brief Perform class-aware NMS on float-precision boxes
@@ -213,17 +160,8 @@ inline void NMSBoxesFBatched(const std::vector<cv::Rect2f>& boxes,
                              float scoreThreshold,
                              float nmsThreshold,
                              std::vector<int>& indices) {
-    // Create offset boxes to separate classes
-    std::vector<cv::Rect2f> offsetBoxes = boxes;
-    const float offset = 7680.0f; // Large offset to prevent cross-class overlap
-
-    for (size_t i = 0; i < offsetBoxes.size(); ++i) {
-        offsetBoxes[i].x += classIds[i] * offset;
-        offsetBoxes[i].y += classIds[i] * offset;
-    }
-
-    // Apply standard NMS on offset boxes
-    NMSBoxesF(offsetBoxes, scores, scoreThreshold, nmsThreshold, indices);
+    detail::suppressAxisAligned(boxes, scores, scoreThreshold, nmsThreshold, indices,
+                                [&classIds](int a, int b) { return classIds[a] == classIds[b]; });
 }
 
 // ============================================================================
@@ -272,16 +210,16 @@ inline float computeRotatedIoU(const OrientedBoundingBox& box1, const OrientedBo
     return intersectionArea / unionArea;
 }
 
-/// @brief Perform NMS on oriented bounding boxes using rotated IoU
-/// @param boxes Vector of oriented bounding boxes
-/// @param scores Vector of confidence scores
-/// @param nmsThreshold IoU threshold for suppression
-/// @param maxDet Maximum number of detections to keep
-/// @return Indices of boxes that survived NMS
-inline std::vector<int> NMSRotated(const std::vector<OrientedBoundingBox>& boxes,
-                                   const std::vector<float>& scores,
-                                   float nmsThreshold = 0.45f,
-                                   int maxDet = 300) {
+namespace detail {
+
+/// @brief Greedy NMS over oriented boxes
+/// @param canSuppress Predicate (keptIdx, otherIdx): may the kept box suppress the other?
+template <typename CanSuppress>
+inline std::vector<int> suppressRotated(const std::vector<OrientedBoundingBox>& boxes,
+                                        const std::vector<float>& scores,
+                                        float nmsThreshold,
+                                        int maxDet,
+                                        CanSuppress canSuppress) {
     if (boxes.empty()) {
         return {};
     }
@@ -313,7 +251,7 @@ inline std::vector<int> NMSRotated(const std::vector<OrientedBoundingBox>& boxes
         for (size_t j = i + 1; j < indices.size(); ++j) {
             int idx2 = indices[j];
 
-            if (suppressed[idx2]) {
+            if (suppressed[idx2] || !canSuppress(idx, idx2)) {
                 continue;
             }
 
@@ -328,11 +266,27 @@ inline std::vector<int> NMSRotated(const std::vector<OrientedBoundingBox>& boxes
     return keep;
 }
 
+} // namespace detail
+
+/// @brief Perform NMS on oriented bounding boxes using rotated IoU
+/// @param boxes Vector of oriented bounding boxes
+/// @param scores Vector of confidence scores
+/// @param nmsThreshold IoU threshold for suppression
+/// @param maxDet Maximum number of detections to keep
+/// @return Indices of boxes that survived NMS
+inline std::vector<int> NMSRotated(const std::vector<OrientedBoundingBox>& boxes,
+                                   const std::vector<float>& scores,
+                                   float nmsThreshold = 0.45f,
+                                   int maxDet = 300) {
+    return detail::suppressRotated(boxes, scores, nmsThreshold, maxDet,
+                                   [](int, int) { return true; });
+}
+
 // ============================================================================
 // Batched NMS (per-class NMS)
 // ============================================================================
 
-/// @brief Perform class-aware NMS by offsetting boxes by class ID
+/// @brief Perform class-aware NMS: boxes only suppress boxes of the same class
 /// @param boxes Vector of bounding boxes
 /// @param scores Vector of confidence scores
 /// @param classIds Vector of class IDs
@@ -345,17 +299,8 @@ inline void NMSBoxesBatched(const std::vector<BoundingBox>& boxes,
                             float scoreThreshold,
                             float nmsThreshold,
                             std::vector<int>& indices) {
-    // Create offset boxes to separate classes
-    std::vector<BoundingBox> offsetBoxes = boxes;
-    const int offset = 7680; // Large offset to prevent cross-class overlap
-
-    for (size_t i = 0; i < offsetBoxes.size(); ++i) {
-        offsetBoxes[i].x += classIds[i] * offset;
-        offsetBoxes[i].y += classIds[i] * offset;
-    }
-
-    // Apply standard NMS on offset boxes
-    NMSBoxes(offsetBoxes, scores, scoreThreshold, nmsThreshold, indices);
+    detail::suppressAxisAligned(boxes, scores, scoreThreshold, nmsThreshold, indices,
+                                [&classIds](int a, int b) { return classIds[a] == classIds[b]; });
 }
 
 /// @brief Perform class-aware NMS on oriented bounding boxes
@@ -370,21 +315,8 @@ inline std::vector<int> NMSRotatedBatched(const std::vector<OrientedBoundingBox>
                                           const std::vector<int>& classIds,
                                           float nmsThreshold = 0.45f,
                                           int maxDet = 300) {
-    if (boxes.empty()) {
-        return {};
-    }
-
-    // Create offset boxes to separate classes
-    std::vector<OrientedBoundingBox> offsetBoxes = boxes;
-    const float offset = 7680.0f; // Large offset to prevent cross-class overlap
-
-    for (size_t i = 0; i < offsetBoxes.size(); ++i) {
-        offsetBoxes[i].x += classIds[i] * offset;
-        offsetBoxes[i].y += classIds[i] * offset;
-    }
-
-    // Apply rotated NMS on offset boxes
-    return NMSRotated(offsetBoxes, scores, nmsThreshold, maxDet);
+    return detail::suppressRotated(boxes, scores, nmsThreshold, maxDet,
+                                   [&classIds](int a, int b) { return classIds[a] == classIds[b]; });
 }
 
 } // namespace nms
