@@ -495,3 +495,113 @@ TEST_F(SyntheticModelTest, ClassificationBatchWithEmptyInputReturnsEmpty) {
 
     EXPECT_TRUE(classifier.batchClassify({}).empty());
 }
+
+// ============================================================================
+// Preprocessing must never write into the caller's images
+// ============================================================================
+// An image already at the letterbox size needs no resize. The inference buffer
+// must not keep a reference to it, or the next resize writes into its pixels.
+
+namespace {
+
+const cv::Scalar kFirstColor(17, 27, 37);
+const cv::Scalar kSecondColor(88, 98, 108);
+
+bool isFilledWith(const cv::Mat& image, const cv::Scalar& color) {
+    const cv::Mat expected(image.size(), image.type(), color);
+    return cv::norm(image, expected, cv::NORM_INF) == 0.0;
+}
+
+/// Letterboxes `image` (square, so no padding) and checks every blob value.
+void expectUniformBlob(yolos::preprocessing::InferenceBuffer& buffer,
+                       const cv::Mat& image,
+                       int channels,
+                       const cv::Scalar& color) {
+    const cv::Size target(640, 640);
+    cv::Size actual;
+    yolos::preprocessing::letterBoxToBlob(image, buffer, channels, target, actual);
+
+    ASSERT_EQ(target, actual);
+    for (int c = 0; c < channels; ++c) {
+        // Three-channel blobs are RGB, the images BGR.
+        const float value = static_cast<float>(color[channels == 3 ? 2 - c : 0]) / 255.0f;
+        const auto begin = buffer.blob.begin() + static_cast<std::ptrdiff_t>(c) * target.area();
+        const auto wrong = std::count_if(begin, begin + target.area(), [value](float v) {
+            return std::abs(v - value) > 1e-6f;
+        });
+        EXPECT_EQ(0, wrong) << "blob channel " << c;
+    }
+}
+
+} // namespace
+
+TEST(PreprocessingAliasing, LargerImageLeavesEarlierSameSizeImageUnchanged) {
+    for (const int channels : {3, 1}) {
+        SCOPED_TRACE("channels " + std::to_string(channels));
+        const int type = CV_8UC(channels);
+        const cv::Mat first(640, 640, type, kFirstColor);
+        const cv::Mat second(1280, 1280, type, kSecondColor);
+
+        yolos::preprocessing::InferenceBuffer buffer;
+        expectUniformBlob(buffer, first, channels, kFirstColor);
+        expectUniformBlob(buffer, second, channels, kSecondColor);
+
+        EXPECT_TRUE(isFilledWith(first, kFirstColor));
+    }
+}
+
+TEST(PreprocessingAliasing, LargerImageLeavesRoiParentUnchanged) {
+    const cv::Mat parent(800, 800, CV_8UC3, kFirstColor);
+    const cv::Mat roi = parent(cv::Rect(80, 80, 640, 640));
+    const cv::Mat second(1280, 1280, CV_8UC3, kSecondColor);
+
+    yolos::preprocessing::InferenceBuffer buffer;
+    expectUniformBlob(buffer, roi, 3, kFirstColor);
+    expectUniformBlob(buffer, second, 3, kSecondColor);
+
+    EXPECT_TRUE(isFilledWith(parent, kFirstColor));
+}
+
+TEST_F(SyntheticModelTest, DetectLeavesEarlierSameSizeImageUnchanged) {
+    yolos::det::YOLODetector detector(modelPath("det_dynamic.onnx"), "", false);
+    yolos::det::YOLODetector fresh(modelPath("det_dynamic.onnx"), "", false);
+
+    const cv::Mat first(640, 640, CV_8UC3, kFirstColor);
+    const cv::Mat second(1280, 1280, CV_8UC3, kSecondColor);
+
+    detector.detect(first, 0.25f, 0.45f);
+    const auto actual = detector.detect(second, 0.25f, 0.45f);
+
+    EXPECT_TRUE(isFilledWith(first, kFirstColor));
+    expectSameDetections(fresh.detect(second, 0.25f, 0.45f), actual, "second image");
+}
+
+TEST_F(SyntheticModelTest, DetectLeavesRoiParentUnchanged) {
+    yolos::det::YOLODetector detector(modelPath("det_dynamic.onnx"), "", false);
+    yolos::det::YOLODetector fresh(modelPath("det_dynamic.onnx"), "", false);
+
+    const cv::Mat parent(800, 800, CV_8UC3, kFirstColor);
+    const cv::Mat second(1280, 1280, CV_8UC3, kSecondColor);
+
+    detector.detect(parent(cv::Rect(80, 80, 640, 640)), 0.25f, 0.45f);
+    const auto actual = detector.detect(second, 0.25f, 0.45f);
+
+    EXPECT_TRUE(isFilledWith(parent, kFirstColor));
+    expectSameDetections(fresh.detect(second, 0.25f, 0.45f), actual, "second image");
+}
+
+TEST_F(SyntheticModelTest, FixedBatchFallbackLeavesInputImagesUnchanged) {
+    yolos::det::YOLODetector detector(modelPath("det_batch1.onnx"), "", false);
+    yolos::det::YOLODetector fresh(modelPath("det_batch1.onnx"), "", false);
+
+    const std::vector<cv::Mat> images = {
+        cv::Mat(640, 640, CV_8UC3, kFirstColor),
+        cv::Mat(1280, 1280, CV_8UC3, kSecondColor),
+    };
+
+    const auto batched = detector.batchDetect(images, 0.25f, 0.45f);
+
+    EXPECT_TRUE(isFilledWith(images[0], kFirstColor));
+    ASSERT_EQ(images.size(), batched.size());
+    expectSameDetections(fresh.detect(images[1], 0.25f, 0.45f), batched[1], "second image");
+}
