@@ -6,7 +6,7 @@
 <h3 align="center">Production-Ready YOLO Inference Engine for C++</h3>
 
 <p align="center">
-  <em>A blazing-fast, unified C++ inference library for the entire YOLO family</em>
+  <em>One C++ API for YOLOv5 through YOLO26: detection, segmentation, pose, OBB, classification and depth, on CPU or NVIDIA GPU</em>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 <p align="center">
   <a href="#-quick-start">Quick Start</a> · 
   <a href="#-features">Features</a> · 
-  <a href="#-supported-models">Models</a> · 
+  <a href="#supported-models">Models</a> · 
   <a href="#-api-reference">API</a> · 
   <a href="#-benchmarks">Benchmarks</a> · 
   <a href="docs/guides/getting-started.md">Docs</a>

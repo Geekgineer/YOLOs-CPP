@@ -493,6 +493,11 @@ graph already applies the `clamp`/`exp`, the log-affine calibration and the 4× 
 from Ultralytics' `Depth` head, so nothing needs undoing on this side. The library never
 normalizes depth — only the visualization helpers do.
 
+**Preprocessing.** As current Ultralytics does, the image is stretched to the model input
+size (no letterbox padding) and the map is resized back with bilinear
+`align_corners=True`. Depth values therefore differ from those of earlier versions of
+this library, which letterboxed the image.
+
 ### Depth visualization — `yolos::drawing`
 
 ```cpp
