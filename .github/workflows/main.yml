@@ -66,6 +66,145 @@ jobs:
           ./build/image_inference --help || true
 
   # ==========================================================================
+  # Build Scripts on macOS and Windows
+  # ==========================================================================
+  # Each job runs the platform's own build script, then a small synthetic model.
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install OpenCV
+        run: brew install opencv
+
+      - name: Build with build.sh
+        run: ./build.sh "$ONNXRUNTIME_VERSION" 0
+
+      - name: Run a model
+        run: |
+          pip install onnx numpy
+          python tests/api/make_synthetic_models.py models
+          ./build/batch_image_inference models/det_dynamic.onnx data/dog.jpg models/coco.names --no-display | tee output.txt
+          grep -q "Number of detections: [1-9]" output.txt
+
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      OPENCV_VERSION: "4.10.0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install OpenCV
+        shell: bash
+        run: |
+          curl --fail --retry 3 -L -o "$RUNNER_TEMP/opencv.exe" \
+            "https://github.com/opencv/opencv/releases/download/${OPENCV_VERSION}/opencv-${OPENCV_VERSION}-windows.exe"
+          7z x "$RUNNER_TEMP/opencv.exe" -o"C:/" -y > /dev/null
+          echo "OpenCV_DIR=C:/opencv/build" >> "$GITHUB_ENV"
+          echo 'C:\opencv\build\x64\vc16\bin' >> "$GITHUB_PATH"
+
+      - name: Build with build.ps1
+        shell: pwsh
+        run: .\build.ps1 -Version $env:ONNXRUNTIME_VERSION
+
+      - name: Run a model
+        shell: bash
+        run: |
+          pip install onnx numpy
+          python tests/api/make_synthetic_models.py models
+          ./build/Release/batch_image_inference.exe models/det_dynamic.onnx data/dog.jpg models/coco.names --no-display | tee output.txt
+          grep -q "Number of detections: [1-9]" output.txt
+
+  # ==========================================================================
+  # Docker Image (CPU)
+  # ==========================================================================
+  docker-cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build image
+        run: docker build -f Dockerfile.cpu -t yolos-cpp:cpu .
+
+      - name: Explain a missing model
+        run: |
+          if docker run --rm yolos-cpp:cpu 2> error.txt; then
+            echo "Expected an error without a model"
+            exit 1
+          fi
+          grep "No model at" error.txt
+
+      - name: Run a model
+        run: |
+          pip install onnx numpy
+          python tests/api/make_synthetic_models.py models
+          docker run --rm -v "$PWD/models:/app/models" -e MODEL_PATH=models/det_dynamic.onnx yolos-cpp:cpu | tee output.txt
+          grep -q "Number of detections: [1-9]" output.txt
+
+  # ==========================================================================
+  # Documentation
+  # ==========================================================================
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup build environment
+        timeout-minutes: 20
+        run: |
+          .github/scripts/install-packages.sh \
+            build-essential \
+            libopencv-dev \
+            curl
+
+      - name: Download ONNX Runtime (CPU)
+        run: |
+          curl --fail -L -o onnxruntime.tgz \
+            "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz"
+          tar -xzf onnxruntime.tgz
+          rm onnxruntime.tgz
+
+      - name: Compile the code snippets
+        run: python scripts/check_doc_snippets.py "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}/include"
+
+      - name: Build the documentation site
+        run: |
+          pip install mkdocs-material
+          mkdocs build --strict --site-dir site
+
+  # ==========================================================================
   # Test Suite (Detection, Segmentation, Pose, OBB, Classification, YOLOE, API, Depth, Semantic, NMS)
   # ==========================================================================
   test-suite:

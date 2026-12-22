@@ -1,7 +1,8 @@
 # MkDocs configuration for YOLOs-CPP documentation
 
 site_name: YOLOs-CPP
-site_description: Modern C++ YOLO Library
+site_description: >-
+  Run YOLOv5 to YOLO26 and YOLOE models in C++ with ONNX Runtime and OpenCV: detection, segmentation, pose, oriented boxes, classification and depth, on CPU or NVIDIA GPU.
 site_url: https://Geekgineer.github.io/YOLOs-CPP
 repo_url: https://github.com/Geekgineer/YOLOs-CPP
 repo_name: Geekgineer/YOLOs-CPP
@@ -48,6 +49,11 @@ theme:
 
 plugins:
   - search
+
+# With --strict, a link to a missing heading fails the build
+validation:
+  links:
+    anchors: warn
 
 
 nav:
