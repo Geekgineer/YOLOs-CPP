@@ -231,6 +231,9 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
     add_executable(test_api_class_labels
         ${api_path}/test_class_labels.cpp)
     list(APPEND API_TEST_EXES test_api_class_labels)
+    add_executable(test_api_names_metadata
+        ${api_path}/test_names_metadata.cpp)
+    list(APPEND API_TEST_EXES test_api_names_metadata)
 endif()
 
 # ============================================================================
