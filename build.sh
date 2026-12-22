@@ -73,6 +73,14 @@ i*86)
     ;;
 esac
 
+# The macOS archives use different architecture names
+if [[ "$ONNXRUNTIME_PLATFORM" == "osx" ]]; then
+    case "$architecture" in
+    arm64)  ONNXRUNTIME_ARCH="arm64" ;;
+    x86_64) ONNXRUNTIME_ARCH="x86_64" ;;
+    esac
+fi
+
 # Set the correct ONNX Runtime download filename
 ONNXRUNTIME_FILE="onnxruntime-${ONNXRUNTIME_PLATFORM}-${ONNXRUNTIME_ARCH}"
 ONNXRUNTIME_DIR="${CURRENT_DIR}/onnxruntime-${ONNXRUNTIME_PLATFORM}-${ONNXRUNTIME_ARCH}"
@@ -90,8 +98,9 @@ ONNXRUNTIME_URL="https://github.com/microsoft/onnxruntime/releases/download/v${O
 download_onnxruntime() {
     echo "Downloading ONNX Runtime from $ONNXRUNTIME_URL ..."
     
-    if ! curl -L -C - -o "${ONNXRUNTIME_FILE}" "$ONNXRUNTIME_URL"; then
-        echo "Error: Failed to download ONNX Runtime."
+    if ! curl --fail -L -C - -o "${ONNXRUNTIME_FILE}" "$ONNXRUNTIME_URL"; then
+        echo "Error: Failed to download ONNX Runtime. Check that this version has a build for your platform:"
+        echo "  https://github.com/microsoft/onnxruntime/releases/tag/v${ONNXRUNTIME_VERSION}"
         exit 1
     fi
 
@@ -127,7 +136,7 @@ build_project() {
     cmake .. -D ONNXRUNTIME_DIR="${ONNXRUNTIME_DIR}" -DCMAKE_BUILD_TYPE="$build_type" -DCMAKE_CXX_FLAGS_RELEASE="-O3 -march=native"
 
     echo "Building project incrementally ..."
-    cmake --build . -- -j$(nproc)  # Parallel build using available CPU cores
+    cmake --build . --parallel "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 }
 
 
