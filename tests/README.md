@@ -18,8 +18,8 @@ Ultralytics reference run.
 | OBB | 7 | — | 7 | YOLOv8, v11, YOLO26 | ✅ Pass |
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
 | API (batch + in-memory) | — | 22 | 22 | synthetic ONNX (no weights needed) | ✅ Pass |
-| Depth | 7 | 25 (postprocessing + synthetic) | 32 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
-| **Total** | **50** | **57** | **107** | | **100%** |
+| Depth | 7 | 34 (postprocessing + synthetic) | 41 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
+| **Total** | **50** | **66** | **116** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
@@ -27,17 +27,17 @@ Detection, classification and depth compile their self-contained tests into the 
 `compare_*` binary as their parity tests, so both halves run in one job. The API
 suite is its own binary, `test_api_batch_and_memory`, with no parity half.
 
-Of the 57 self-contained tests, 27 need nothing but the compiler and can be run
+Of the 66 self-contained tests, 32 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
 cd build
 ./compare_detection_results     --gtest_filter='LetterboxConsistency.*'   #  3
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
-./compare_depth_results --gtest_filter='CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 17
+./compare_depth_results --gtest_filter='ResizeAlignCorners.*:CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 22
 ```
 
-The remaining 30 — the 22 API tests and the 8 `SyntheticDepthTest` cases — need
+The remaining 34 — the 22 API tests and the 12 `SyntheticDepthTest` cases — need
 Python to generate their synthetic ONNX models first (`make_synthetic_models.py`),
 but never run Ultralytics inference.
 
@@ -198,20 +198,22 @@ The test scripts are designed for CI/CD pipelines:
    without a Python run.
 4. **YOLOE**: `tests/yoloe/inference_config.json` lists the same `classes` as `models/export_yoloe_test_onnx.py` and C++ `YOLOESegDetector`. Python reference uses the exported ONNX (no `set_classes` on ONNX). Inference enumerates images in **sorted** order so JSON matches C++. C++ tests bundle ONNX Runtime 1.20.x; Ultralytics may install a different Python `onnxruntime` for ONNX inference—outputs should still match within tolerances.
 5. **Depth**: the reference comes from Ultralytics' own `DepthPredictor`, so its
-   `LetterBox` preprocessing and `ops.scale_masks` postprocessing are ground truth.
+   preprocessing and postprocessing are ground truth: the image is stretched to the
+   input size (`scale_fill`, no letterbox padding) and the map is resized back with
+   bilinear `align_corners=True`. Depth values differ from those of earlier releases,
+   which letterboxed the image as older Ultralytics versions did.
    Measured agreement on `yolo26n-depth` is mean AbsRel ~1.8e-06 with 100% of pixels
    inside the 1% band, i.e. effectively bit-level. The suite checks both a mean and a
-   max relative error: a one-pixel letterbox-crop shift (the failure mode a rounding
-   mistake produces) yields a mean AbsRel of only ~9.9e-04 — the mean averages the
+   max relative error: a one-pixel crop shift (measured when depth was letterboxed) yields a mean AbsRel of only ~9.9e-04 — the mean averages the
    defect away over ~100k pixels — while the max relative error jumps to ~1.8e-02.
    Thresholds sit ~55x (mean) and ~190x (max) above that real residual rather than at
    the measured value, so cross-version drift is not flaky: the two sides run different
-   ONNX Runtime builds, and `cv::resize` and `torch.nn.functional.interpolate` are
-   independent bilinear implementations. Dense maps are written as raw `float32` with a
+   ONNX Runtime builds, and the C++ resizes and
+   `torch.nn.functional.interpolate` are independent bilinear implementations. Dense maps are written as raw `float32` with a
    JSON index and compared per pixel — summary statistics alone would pass a map that is
-   wrong everywhere but has the right range. `make_synthetic_models.py` also builds a
-   constant-depth ONNX, which needs no weights and is the strictest check of the
-   crop-and-rescale path.
+   wrong everywhere but has the right range. `make_synthetic_models.py` also builds
+   small ONNX models, which need no weights and check the stretch and resize paths
+   exactly.
 
 ## Troubleshooting
 
