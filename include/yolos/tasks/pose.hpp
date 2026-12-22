@@ -56,11 +56,11 @@ public:
     /// @brief Constructor
     /// @param modelPath Path to the ONNX model file
     /// @param labelsPath Path to the class names file (optional for pose)
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     YOLOPoseDetector(const std::string& modelPath,
                      const std::string& labelsPath = "",
-                     bool useGPU = false)
-        : OrtSessionBase(modelPath, useGPU) {
+                     const DeviceOptions& device = {})
+        : OrtSessionBase(modelPath, device) {
         
         if (!labelsPath.empty()) {
             classNames_ = utils::getClassNames(labelsPath);
@@ -78,14 +78,14 @@ public:
     /// @param modelSize Size of the buffer in bytes
     /// @param classNames Class names in class-id order; when empty, the ONNX
     ///        metadata names are used, falling back to {"person"}
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @note ONNX Runtime copies the buffer during session creation, so
     ///       @p modelData may be freed once the constructor returns.
     YOLOPoseDetector(const void* modelData,
                      size_t modelSize,
                      const std::vector<std::string>& classNames = {},
-                     bool useGPU = false)
-        : OrtSessionBase(modelData, modelSize, useGPU) {
+                     const DeviceOptions& device = {})
+        : OrtSessionBase(modelData, modelSize, device) {
 
         if (!classNames.empty()) {
             classNames_ = classNames;

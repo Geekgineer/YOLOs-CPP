@@ -77,7 +77,7 @@ YOLOs-CPP unifies everything under one roof:
 |--------------|-------------|
 | **Unified API** | Same interface for YOLOv5 through YOLO26 |
 | **All Tasks** | Detection, Segmentation, Semantic Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 56 Ultralytics-parity tests + 156 self-contained tests, CI/CD pipeline |
+| **Battle-Tested** | 56 Ultralytics-parity tests + 170 self-contained tests, CI/CD pipeline |
 | **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
 | **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
 | **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
@@ -327,6 +327,20 @@ yolos::det::YOLODetector detector(bytes.data(), bytes.size(), {"person", "bicycl
 auto detections = detector.detect(frame);
 ```
 
+### TensorRT (NVIDIA)
+
+Off by default. Needs an ONNX Runtime build that includes TensorRT. See
+[Device Selection](docs/api/api.md#device-selection).
+
+```cpp
+yolos::DeviceOptions device;
+device.useTensorRT = true;
+device.fp16 = true;                    // half precision
+device.cachePath = "/tmp/trt_cache";   // skip the engine build on later starts
+
+yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names", device);
+```
+
 ### Depth Estimation
 
 ```cpp
@@ -451,8 +465,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 65 of the 156 need
-nothing but the compiler; the other 91 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 76 of the 170 need
+nothing but the compiler; the other 94 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -464,9 +478,9 @@ nothing but the compiler; the other 91 use Python only to generate a synthetic m
 | Depth | 7 | 34 | 41 | ✅ |
 | Semantic | 6 | 17 | 23 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
-| API (batch, in-memory, model checks) | — | 79 | 79 | ✅ |
+| API (batch, in-memory, model checks) | — | 93 | 93 | ✅ |
 | NMS | — | 16 | 16 | ✅ |
-| **Total** | **56** | **156** | **212** | ✅ |
+| **Total** | **56** | **170** | **226** | ✅ |
 
 Each suite runs as its own CI job across the ten tasks above.
 

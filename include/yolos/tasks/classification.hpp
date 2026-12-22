@@ -27,6 +27,7 @@
 #include <thread>
 #include <vector>
 
+#include "yolos/core/device.hpp"
 #include "yolos/core/version.hpp"
 #include "yolos/core/utils.hpp"
 #include "yolos/core/preprocessing.hpp"
@@ -104,23 +105,24 @@ public:
     /// @brief Constructor
     /// @param modelPath Path to the ONNX model file
     /// @param labelsPath Path to the class names file
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @param targetInputShape Target input shape for preprocessing
     YOLOClassifier(const std::string& modelPath,
                    const std::string& labelsPath,
-                   bool useGPU = false,
+                   const DeviceOptions& device = {},
                    const cv::Size& targetInputShape = cv::Size(224, 224))
         : inputImageShape_(targetInputShape),
           env_(ORT_LOGGING_LEVEL_WARNING, "YOLOClassifier") {
 
-        configureSessionOptions(useGPU);
-
+        configureSessionOptions();
+        createSession(device, [&](const Ort::SessionOptions& options) {
 #ifdef _WIN32
-        std::wstring wModelPath(modelPath.begin(), modelPath.end());
-        session_ = Ort::Session(env_, wModelPath.c_str(), sessionOptions_);
+            const std::wstring wModelPath(modelPath.begin(), modelPath.end());
+            return Ort::Session(env_, wModelPath.c_str(), options);
 #else
-        session_ = Ort::Session(env_, modelPath.c_str(), sessionOptions_);
+            return Ort::Session(env_, modelPath.c_str(), options);
 #endif
+        });
 
         introspectSession(modelPath);
         classNames_ = utils::getClassNames(labelsPath);
@@ -130,14 +132,14 @@ public:
     /// @param modelData Pointer to the serialized ONNX model bytes
     /// @param modelSize Size of the buffer in bytes
     /// @param classNames Class names in class-id order
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @param targetInputShape Target input shape for preprocessing
     /// @note ONNX Runtime copies the buffer during session creation, so
     ///       @p modelData may be freed once the constructor returns.
     YOLOClassifier(const void* modelData,
                    size_t modelSize,
                    const std::vector<std::string>& classNames,
-                   bool useGPU = false,
+                   const DeviceOptions& device = {},
                    const cv::Size& targetInputShape = cv::Size(224, 224))
         : inputImageShape_(targetInputShape),
           env_(ORT_LOGGING_LEVEL_WARNING, "YOLOClassifier") {
@@ -146,9 +148,10 @@ public:
             throw std::invalid_argument("Model buffer is empty (modelData == nullptr or modelSize == 0).");
         }
 
-        configureSessionOptions(useGPU);
-
-        session_ = Ort::Session(env_, modelData, modelSize, sessionOptions_);
+        configureSessionOptions();
+        createSession(device, [&](const Ort::SessionOptions& options) {
+            return Ort::Session(env_, modelData, modelSize, options);
+        });
 
         introspectSession("<memory buffer, " + std::to_string(modelSize) + " bytes>");
         classNames_ = classNames;
@@ -313,19 +316,17 @@ protected:
         return results;
     }
 
-    void configureSessionOptions(bool useGPU) {
+    void configureSessionOptions() {
         sessionOptions_ = Ort::SessionOptions();
         sessionOptions_.SetIntraOpNumThreads(std::min(4, static_cast<int>(std::thread::hardware_concurrency())));
         sessionOptions_.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+    }
 
-        std::vector<std::string> providers = Ort::GetAvailableProviders();
-        if (useGPU && std::find(providers.begin(), providers.end(), "CUDAExecutionProvider") != providers.end()) {
-            OrtCUDAProviderOptions cudaOptions{};
-            sessionOptions_.AppendExecutionProvider_CUDA(cudaOptions);
-            std::cout << "[INFO] Classification using GPU (CUDA)" << std::endl;
-        } else {
-            std::cout << "[INFO] Classification using CPU" << std::endl;
-        }
+    /// @brief Create the session on the requested device, or the next one that works
+    template <typename MakeSession>
+    void createSession(const DeviceOptions& device, MakeSession&& makeSession) {
+        const Provider provider = openSession(session_, sessionOptions_, device, makeSession);
+        std::cout << "[INFO] Classification using " << providerName(provider) << std::endl;
     }
 
     /// @brief Read node names, shapes and class count from an already-created session
@@ -499,34 +500,34 @@ protected:
 /// @brief YOLOv11 classifier
 class YOLO11Classifier : public YOLOClassifier {
 public:
-    YOLO11Classifier(const std::string& modelPath, const std::string& labelsPath, bool useGPU = false)
-        : YOLOClassifier(modelPath, labelsPath, useGPU) {}
+    YOLO11Classifier(const std::string& modelPath, const std::string& labelsPath, const DeviceOptions& device = {})
+        : YOLOClassifier(modelPath, labelsPath, device) {}
 
     YOLO11Classifier(const void* modelData, size_t modelSize,
-                     const std::vector<std::string>& classNames, bool useGPU = false)
-        : YOLOClassifier(modelData, modelSize, classNames, useGPU) {}
+                     const std::vector<std::string>& classNames, const DeviceOptions& device = {})
+        : YOLOClassifier(modelData, modelSize, classNames, device) {}
 };
 
 /// @brief YOLOv12 classifier
 class YOLO12Classifier : public YOLOClassifier {
 public:
-    YOLO12Classifier(const std::string& modelPath, const std::string& labelsPath, bool useGPU = false)
-        : YOLOClassifier(modelPath, labelsPath, useGPU) {}
+    YOLO12Classifier(const std::string& modelPath, const std::string& labelsPath, const DeviceOptions& device = {})
+        : YOLOClassifier(modelPath, labelsPath, device) {}
 
     YOLO12Classifier(const void* modelData, size_t modelSize,
-                     const std::vector<std::string>& classNames, bool useGPU = false)
-        : YOLOClassifier(modelData, modelSize, classNames, useGPU) {}
+                     const std::vector<std::string>& classNames, const DeviceOptions& device = {})
+        : YOLOClassifier(modelData, modelSize, classNames, device) {}
 };
 
 /// @brief YOLO26 classifier
 class YOLO26Classifier : public YOLOClassifier {
 public:
-    YOLO26Classifier(const std::string& modelPath, const std::string& labelsPath, bool useGPU = false)
-        : YOLOClassifier(modelPath, labelsPath, useGPU) {}
+    YOLO26Classifier(const std::string& modelPath, const std::string& labelsPath, const DeviceOptions& device = {})
+        : YOLOClassifier(modelPath, labelsPath, device) {}
 
     YOLO26Classifier(const void* modelData, size_t modelSize,
-                     const std::vector<std::string>& classNames, bool useGPU = false)
-        : YOLOClassifier(modelData, modelSize, classNames, useGPU) {}
+                     const std::vector<std::string>& classNames, const DeviceOptions& device = {})
+        : YOLOClassifier(modelData, modelSize, classNames, device) {}
 };
 
 // ============================================================================
@@ -537,19 +538,19 @@ public:
 /// @param modelPath Path to the ONNX model
 /// @param labelsPath Path to the class names file
 /// @param version YOLO version
-/// @param useGPU Whether to use GPU
+/// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
 /// @return Unique pointer to classifier
 inline std::unique_ptr<YOLOClassifier> createClassifier(const std::string& modelPath,
                                                         const std::string& labelsPath,
                                                         YOLOVersion version = YOLOVersion::V11,
-                                                        bool useGPU = false) {
+                                                        const DeviceOptions& device = {}) {
     switch (version) {
         case YOLOVersion::V26:
-            return std::make_unique<YOLO26Classifier>(modelPath, labelsPath, useGPU);
+            return std::make_unique<YOLO26Classifier>(modelPath, labelsPath, device);
         case YOLOVersion::V12:
-            return std::make_unique<YOLO12Classifier>(modelPath, labelsPath, useGPU);
+            return std::make_unique<YOLO12Classifier>(modelPath, labelsPath, device);
         default:
-            return std::make_unique<YOLO11Classifier>(modelPath, labelsPath, useGPU);
+            return std::make_unique<YOLO11Classifier>(modelPath, labelsPath, device);
     }
 }
 
@@ -558,20 +559,20 @@ inline std::unique_ptr<YOLOClassifier> createClassifier(const std::string& model
 /// @param modelSize Size of the buffer in bytes
 /// @param classNames Class names in class-id order
 /// @param version YOLO version
-/// @param useGPU Whether to use GPU
+/// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
 /// @return Unique pointer to classifier
 inline std::unique_ptr<YOLOClassifier> createClassifierFromMemory(const void* modelData,
                                                                   size_t modelSize,
                                                                   const std::vector<std::string>& classNames,
                                                                   YOLOVersion version = YOLOVersion::V11,
-                                                                  bool useGPU = false) {
+                                                                  const DeviceOptions& device = {}) {
     switch (version) {
         case YOLOVersion::V26:
-            return std::make_unique<YOLO26Classifier>(modelData, modelSize, classNames, useGPU);
+            return std::make_unique<YOLO26Classifier>(modelData, modelSize, classNames, device);
         case YOLOVersion::V12:
-            return std::make_unique<YOLO12Classifier>(modelData, modelSize, classNames, useGPU);
+            return std::make_unique<YOLO12Classifier>(modelData, modelSize, classNames, device);
         default:
-            return std::make_unique<YOLO11Classifier>(modelData, modelSize, classNames, useGPU);
+            return std::make_unique<YOLO11Classifier>(modelData, modelSize, classNames, device);
     }
 }
 

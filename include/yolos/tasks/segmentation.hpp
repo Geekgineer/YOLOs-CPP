@@ -55,11 +55,11 @@ public:
     /// @brief Constructor
     /// @param modelPath Path to the ONNX model file
     /// @param labelsPath Path to the class names file
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     YOLOSegDetector(const std::string& modelPath,
                     const std::string& labelsPath,
-                    bool useGPU = false)
-        : OrtSessionBase(modelPath, useGPU) {
+                    const DeviceOptions& device = {})
+        : OrtSessionBase(modelPath, device) {
         
         // Validate output count for segmentation models
         if (numOutputNodes_ != 2) {
@@ -78,14 +78,14 @@ public:
     /// @param modelSize Size of the buffer in bytes
     /// @param classNames Class names in class-id order; when empty, the
     ///        Ultralytics `names` entry from the ONNX metadata is used
-    /// @param useGPU Whether to use GPU for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @note ONNX Runtime copies the buffer during session creation, so
     ///       @p modelData may be freed once the constructor returns.
     YOLOSegDetector(const void* modelData,
                     size_t modelSize,
                     const std::vector<std::string>& classNames,
-                    bool useGPU = false)
-        : OrtSessionBase(modelData, modelSize, useGPU) {
+                    const DeviceOptions& device = {})
+        : OrtSessionBase(modelData, modelSize, device) {
 
         // Validate output count for segmentation models
         if (numOutputNodes_ != 2) {

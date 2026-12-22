@@ -46,12 +46,12 @@ public:
     /// @brief Constructor loading from an ONNX file on disk
     /// @param modelPath Path to the ONNX model file
     /// @param labelsPath Optional path to class names file; empty uses ONNX `names` metadata
-    /// @param useGPU Whether to use GPU (CUDA) for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @throws std::runtime_error if the model does not look like a semantic export
     explicit YOLOSemanticSegmenter(const std::string& modelPath,
                                    const std::string& labelsPath = "",
-                                   bool useGPU = false)
-        : OrtSessionBase(modelPath, useGPU) {
+                                   const DeviceOptions& device = {})
+        : OrtSessionBase(modelPath, device) {
 
         validateSemanticOutput();
 
@@ -68,14 +68,14 @@ public:
     /// @param modelData Pointer to the serialized ONNX model bytes
     /// @param modelSize Size of the buffer in bytes
     /// @param classNames Class names in class-id order; empty uses ONNX `names` metadata
-    /// @param useGPU Whether to use GPU (CUDA) for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @note ONNX Runtime copies the buffer during session creation, so
     ///       @p modelData may be freed once the constructor returns.
     YOLOSemanticSegmenter(const void* modelData,
                           size_t modelSize,
                           const std::vector<std::string>& classNames = {},
-                          bool useGPU = false)
-        : OrtSessionBase(modelData, modelSize, useGPU) {
+                          const DeviceOptions& device = {})
+        : OrtSessionBase(modelData, modelSize, device) {
 
         validateSemanticOutput();
 
@@ -417,13 +417,13 @@ private:
 /// @brief Create a semantic segmenter
 /// @param modelPath Path to the ONNX model
 /// @param labelsPath Optional path to class names file
-/// @param useGPU Whether to use GPU
+/// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
 /// @return Unique pointer to segmenter
 inline std::unique_ptr<YOLOSemanticSegmenter> createSemanticSegmenter(
     const std::string& modelPath,
     const std::string& labelsPath = "",
-    bool useGPU = false) {
-    return std::make_unique<YOLOSemanticSegmenter>(modelPath, labelsPath, useGPU);
+    const DeviceOptions& device = {}) {
+    return std::make_unique<YOLOSemanticSegmenter>(modelPath, labelsPath, device);
 }
 
 } // namespace sem

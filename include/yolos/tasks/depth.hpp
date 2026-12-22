@@ -47,10 +47,10 @@ class YOLODepthEstimator : public OrtSessionBase {
 public:
     /// @brief Constructor
     /// @param modelPath Path to the ONNX model file
-    /// @param useGPU Whether to use GPU (CUDA) for inference
+    /// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
     /// @throws std::runtime_error if the model does not look like a depth export
-    explicit YOLODepthEstimator(const std::string& modelPath, bool useGPU = false)
-        : OrtSessionBase(modelPath, useGPU) {
+    explicit YOLODepthEstimator(const std::string& modelPath, const DeviceOptions& device = {})
+        : OrtSessionBase(modelPath, device) {
 
         validateDepthOutput();
 
@@ -179,11 +179,11 @@ private:
 
 /// @brief Create a depth estimator
 /// @param modelPath Path to the ONNX model
-/// @param useGPU Whether to use GPU
+/// @param device CPU, CUDA or TensorRT; `true` means CUDA (see DeviceOptions)
 /// @return Unique pointer to estimator
 inline std::unique_ptr<YOLODepthEstimator> createDepthEstimator(const std::string& modelPath,
-                                                                bool useGPU = false) {
-    return std::make_unique<YOLODepthEstimator>(modelPath, useGPU);
+                                                                const DeviceOptions& device = {}) {
+    return std::make_unique<YOLODepthEstimator>(modelPath, device);
 }
 
 } // namespace depth
