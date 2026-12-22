@@ -154,6 +154,18 @@ make -j$(nproc)
 
 </details>
 
+### Use as a CMake Library
+
+Link `yolos::yolos` from your own project with `add_subdirectory` (or `FetchContent`). The target carries the include path, C++17, OpenCV `core` and `imgproc`, and ONNX Runtime. The bundled applications are not built unless `YOLOS_BUILD_EXAMPLES=ON`.
+
+```cmake
+set(ONNXRUNTIME_DIR "/path/to/onnxruntime-linux-x64-1.20.1")
+add_subdirectory(YOLOs-CPP)
+target_link_libraries(my_app PRIVATE yolos::yolos)
+```
+
+If your code calls `cv::imread`, `cv::VideoCapture` or `cv::imshow`, include and link `imgcodecs`, `videoio` or `highgui` yourself. On Windows, copy `onnxruntime.dll` next to your executable.
+
 <details>
 <summary><strong>🐳 Docker</strong></summary>
 
