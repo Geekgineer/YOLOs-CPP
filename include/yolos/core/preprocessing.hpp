@@ -496,11 +496,12 @@ inline void letterBoxToBlob(const cv::Mat& image,
     constexpr float padNorm = 114.0f / 255.0f;
     std::fill(buffer.blob.begin(), buffer.blob.begin() + dstH * dstW * targetChannels, padNorm);
     
-    // Resize if needed
+    // Resize if needed. The buffer must never hold the caller's Mat: they share
+    // storage, so a later resize into the buffer would overwrite the caller's pixels.
+    const cv::Mat* active = &image;
     if (newW != srcW || newH != srcH) {
         cv::resize(image, buffer.resized, cv::Size(newW, newH), 0, 0, cv::INTER_LINEAR);
-    } else {
-        buffer.resized = image;  // Reference, no copy
+        active = &buffer.resized;
     }
     
     constexpr float scale255 = 1.0f / 255.0f;
@@ -512,7 +513,7 @@ inline void letterBoxToBlob(const cv::Mat& image,
         
         for (int y = 0; y < newH; ++y) {
             const int dstY = y + padTop;
-            const uchar* row = buffer.resized.ptr<uchar>(y);
+            const uchar* row = active->ptr<uchar>(y);
             const int rowOffset = dstY * dstW + padLeft;
             
             for (int x = 0; x < newW; ++x) {
@@ -529,7 +530,7 @@ inline void letterBoxToBlob(const cv::Mat& image,
         float* blobPtr = buffer.blob.data();
         for (int y = 0; y < newH; ++y) {
             const int dstY = y + padTop;
-            const uchar* row = buffer.resized.ptr<uchar>(y);
+            const uchar* row = active->ptr<uchar>(y);
             const int rowOffset = dstY * dstW + padLeft;
             
             for (int x = 0; x < newW; ++x) {
