@@ -22,6 +22,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace det {
@@ -100,6 +101,10 @@ public:
                                           float confThreshold = 0.4f,
                                           float iouThreshold = 0.45f) {
         // Optimized preprocessing with buffer reuse
+        preprocessing::validateInputImage(image, inputChannels_);
+        if (modelBatchSize_ > 1 && !image.empty()) {
+            return batchDetect({image}, confThreshold, iouThreshold)[0];
+        }
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_, actualSize, isDynamicInputShape_);
 
@@ -138,6 +143,13 @@ public:
                                                             float iouThreshold = 0.45f) {
         std::vector<std::vector<Detection>> results;
         if (images.empty()) return results;
+        preprocessing::validateInputImages(images, inputChannels_);
+
+        if (modelBatchSize_ > 1) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchDetectPacked(chunk, confThreshold, iouThreshold);
+            });
+        }
 
         if (supportsBatchSize(images.size()) && allOutputsAreFloat()) {
             try {
@@ -270,8 +282,10 @@ protected:
                                                        float confThreshold,
                                                        float iouThreshold) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, 4+classes, detections]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[1] > 4; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const size_t numFeatures = outputShape[1];
         const size_t numDetections = outputShape[2];
@@ -356,8 +370,10 @@ protected:
                                                  float confThreshold,
                                                  float iouThreshold) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 5+classes]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] > 5; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const size_t numDetections = outputShape[1];
         const size_t numFeatures = outputShape[2];
@@ -431,8 +447,10 @@ protected:
                                                   float confThreshold,
                                                   float /*iouThreshold*/) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 6]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] == 6; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const int numDetections = static_cast<int>(outputShape[1]);
 
@@ -477,10 +495,16 @@ protected:
             return postprocessStandard(originalSize, resizedShape, outputTensors, confThreshold, iouThreshold);
         }
 
+        const std::vector<int64_t> boxShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 4]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] == 4; });
+        const std::vector<int64_t> scoreShape = outputs::checkedShape(
+            outputTensors[1], "[1, detections, classes] matching the boxes",
+            [&](const std::vector<int64_t>& s) {
+                return s.size() == 3 && s[0] >= 1 && s[1] == boxShape[1] && s[2] >= 1;
+            });
         const float* boxOutput = outputTensors[0].GetTensorData<float>();
         const float* scoreOutput = outputTensors[1].GetTensorData<float>();
-        const std::vector<int64_t> boxShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
-        const std::vector<int64_t> scoreShape = outputTensors[1].GetTensorTypeAndShapeInfo().GetShape();
 
         const int numDetections = static_cast<int>(boxShape[1]);
         const int numClasses = static_cast<int>(scoreShape[2]);
