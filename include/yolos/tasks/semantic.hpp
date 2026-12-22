@@ -12,7 +12,8 @@
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -93,6 +94,10 @@ public:
         if (image.empty()) {
             return cv::Mat();
         }
+        preprocessing::validateInputImage(image, inputChannels_);
+        if (modelBatchSize_ > 1 && allOutputsAreSliceable()) {
+            return batchSegment({image})[0];
+        }
 
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_,
@@ -119,9 +124,16 @@ public:
         if (images.empty()) {
             return results;
         }
+        preprocessing::validateInputImages(images, inputChannels_);
 
         const bool hasEmpty = std::any_of(images.begin(), images.end(),
                                           [](const cv::Mat& img) { return img.empty(); });
+
+        if (!hasEmpty && modelBatchSize_ > 1 && allOutputsAreSliceable()) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchSegmentPacked(chunk);
+            });
+        }
 
         if (!hasEmpty && supportsBatchSize(images.size()) && allOutputsAreSliceable()) {
             try {

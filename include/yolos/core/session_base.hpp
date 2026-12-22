@@ -299,7 +299,9 @@ protected:
                     views.push_back(sliceTypedTensor<int64_t>(tensor, memoryInfo, shape, batchIndex, batchSize));
                     break;
                 default:
-                    throw std::runtime_error("Unsupported output tensor element type in sliceOutputBatch().");
+                    throw std::runtime_error(
+                        "Unsupported output tensor element type in sliceOutputBatch(), got " +
+                        outputs::describe(elemType, shape));
             }
         }
 
