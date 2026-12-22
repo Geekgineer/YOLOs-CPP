@@ -38,6 +38,7 @@
 
 // Include necessary headers
 #include <opencv2/highgui/highgui.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <iostream>
 #include <string>
 #include <chrono>

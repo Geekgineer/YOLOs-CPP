@@ -13,7 +13,7 @@
 // 3- Khaled Gabr, https://www.linkedin.com/in/khalidgabr/
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <vector>
 #include <string>
@@ -28,6 +28,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace obb {
@@ -102,6 +103,10 @@ public:
                                   float iouThreshold = 0.45f,
                                   int maxDet = 300) {
         // Optimized preprocessing with buffer reuse
+        preprocessing::validateInputImage(image, inputChannels_);
+        if (modelBatchSize_ > 1 && !image.empty()) {
+            return batchDetect({image}, confThreshold, iouThreshold, maxDet)[0];
+        }
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_, actualSize, isDynamicInputShape_);
 
@@ -134,6 +139,13 @@ public:
                                                             int maxDet = 300) {
         std::vector<std::vector<OBBResult>> results;
         if (images.empty()) return results;
+        preprocessing::validateInputImages(images, inputChannels_);
+
+        if (modelBatchSize_ > 1) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchDetectPacked(chunk, confThreshold, iouThreshold, maxDet);
+            });
+        }
 
         if (supportsBatchSize(images.size()) && allOutputsAreFloat()) {
             try {
@@ -161,12 +173,10 @@ public:
                         const std::vector<OBBResult>& results,
                         int thickness = 2) const {
         for (const auto& det : results) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawOrientedBoundingBox(image, det.box, label, color, thickness);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawOrientedBoundingBox(image, det.box, label, color, thickness);
         }
     }
 
@@ -216,8 +226,10 @@ protected:
                                        float confThreshold,
                                        float iouThreshold,
                                        int maxDet) {
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, 5+classes, detections] or [1, detections, 7]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && (s[2] == 7 || s[1] > 5); });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         // Detect output format based on shape:
         // YOLOv8/v11: [1, num_features, num_detections] - requires NMS

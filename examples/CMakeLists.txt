@@ -3,7 +3,10 @@ project(yolo_ort_examples)
 
 # Find required packages
 find_package(OpenCV REQUIRED)
-include_directories("../include/")
+# Standalone builds get the library target from the parent directory
+if(NOT TARGET yolos::yolos)
+    add_subdirectory(.. "${CMAKE_CURRENT_BINARY_DIR}/yolos")
+endif()
 
 # ============================================================================
 # IMAGE EXAMPLES
@@ -45,29 +48,5 @@ set(ALL_EXAMPLES
 )
 
 foreach(example ${ALL_EXAMPLES})
-    target_include_directories(${example} PRIVATE "${ONNXRUNTIME_DIR}/include")
-    target_link_libraries(${example} ${OpenCV_LIBS})
+    target_link_libraries(${example} yolos::yolos ${OpenCV_LIBS})
 endforeach()
-
-# ============================================================================
-# Platform-specific ONNX Runtime linking
-# ============================================================================
-if(UNIX AND NOT APPLE)
-    message(STATUS "Building on Linux")
-    foreach(example ${ALL_EXAMPLES})
-        target_link_libraries(${example} "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so")
-    endforeach()
-elseif(APPLE)
-    message(STATUS "Building on macOS")
-    foreach(example ${ALL_EXAMPLES})
-        target_link_libraries(${example} "${ONNXRUNTIME_DIR}/lib/libonnxruntime.dylib")
-    endforeach()
-elseif(WIN32)
-    message(STATUS "Building on Windows")
-    foreach(example ${ALL_EXAMPLES})
-        target_link_libraries(${example} "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib")
-    endforeach()
-endif()
-
-
-

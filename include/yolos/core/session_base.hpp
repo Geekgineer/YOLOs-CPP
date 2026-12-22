@@ -9,7 +9,7 @@
 // ============================================================================
 
 #include <onnxruntime_cxx_api.h>
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 
 #include <algorithm>
 #include <iostream>
@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "yolos/core/onnx_metadata.hpp"
+#include "yolos/core/output_checks.hpp"
 #include "yolos/core/preprocessing.hpp"
 #include "yolos/core/utils.hpp"
 #include "yolos/core/version.hpp"
@@ -277,6 +278,9 @@ protected:
         views.reserve(batchOutputs.size());
 
         for (auto& tensor : batchOutputs) {
+            if (!tensor.IsTensor()) {
+                throw std::runtime_error("Model output is not a tensor in sliceOutputBatch().");
+            }
             const auto info = tensor.GetTensorTypeAndShapeInfo();
             const std::vector<int64_t> shape = info.GetShape();
             const auto elemType = info.GetElementType();

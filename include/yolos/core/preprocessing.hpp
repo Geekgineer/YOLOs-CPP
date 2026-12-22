@@ -9,9 +9,14 @@
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <vector>
+#include <string>
+#include <stdexcept>
 
 #include "yolos/core/types.hpp"
 #include "yolos/core/utils.hpp"
@@ -43,6 +48,22 @@ struct InferenceBuffer {
 // ============================================================================
 // LetterBox Resizing
 // ============================================================================
+
+/// @brief Reject images that preprocessing would silently misread
+/// @param image Input image; empty images are left to the caller
+/// @param channels Channel count the model takes
+/// @throws std::invalid_argument unless the image is 8-bit with that many channels
+inline void validateInputImage(const cv::Mat& image, int channels) {
+    if (image.empty() || (image.depth() == CV_8U && image.channels() == channels)) return;
+    throw std::invalid_argument("Unsupported input image: expected " +
+                                std::string(cv::typeToString(CV_MAKETYPE(CV_8U, channels))) +
+                                ", got " + std::string(cv::typeToString(image.type())));
+}
+
+/// @brief validateInputImage() for every image of a batch
+inline void validateInputImages(const std::vector<cv::Mat>& images, int channels) {
+    for (const auto& image : images) validateInputImage(image, channels);
+}
 
 /// @brief Resize an image with letterboxing to maintain aspect ratio
 /// @param image Input image
@@ -401,6 +422,33 @@ inline void letterBoxToBatchBlob(const std::vector<cv::Mat>& images,
     }
 }
 
+/// @brief Run a fixed-batch model over any number of images
+///
+/// The images are split into chunks of batchSize. A short last chunk is padded
+/// by repeating its last image, and the results for the padding are discarded.
+///
+/// @param runBatch Callable taking exactly batchSize images, returning one result each
+/// @return One result per input image, in input order
+template <typename RunBatch>
+auto runInFixedBatches(const std::vector<cv::Mat>& images, size_t batchSize, RunBatch&& runBatch)
+    -> decltype(runBatch(images)) {
+
+    decltype(runBatch(images)) results;
+    results.reserve(images.size());
+
+    std::vector<cv::Mat> chunk;
+    for (size_t start = 0; start < images.size(); start += batchSize) {
+        const size_t count = std::min(batchSize, images.size() - start);
+        chunk.assign(images.begin() + start, images.begin() + start + count);
+        const cv::Mat last = chunk.back();
+        chunk.resize(batchSize, last);  // copies headers, not pixels
+
+        auto chunkResults = runBatch(chunk);
+        std::move(chunkResults.begin(), chunkResults.begin() + count, std::back_inserter(results));
+    }
+    return results;
+}
+
 /// @brief Fast letterbox with buffer reuse
 /// @param image Input BGR image
 /// @param buffer Pre-allocated inference buffer
@@ -448,11 +496,12 @@ inline void letterBoxToBlob(const cv::Mat& image,
     constexpr float padNorm = 114.0f / 255.0f;
     std::fill(buffer.blob.begin(), buffer.blob.begin() + dstH * dstW * targetChannels, padNorm);
     
-    // Resize if needed
+    // Resize if needed. The buffer must never hold the caller's Mat: they share
+    // storage, so a later resize into the buffer would overwrite the caller's pixels.
+    const cv::Mat* active = &image;
     if (newW != srcW || newH != srcH) {
         cv::resize(image, buffer.resized, cv::Size(newW, newH), 0, 0, cv::INTER_LINEAR);
-    } else {
-        buffer.resized = image;  // Reference, no copy
+        active = &buffer.resized;
     }
     
     constexpr float scale255 = 1.0f / 255.0f;
@@ -464,7 +513,7 @@ inline void letterBoxToBlob(const cv::Mat& image,
         
         for (int y = 0; y < newH; ++y) {
             const int dstY = y + padTop;
-            const uchar* row = buffer.resized.ptr<uchar>(y);
+            const uchar* row = active->ptr<uchar>(y);
             const int rowOffset = dstY * dstW + padLeft;
             
             for (int x = 0; x < newW; ++x) {
@@ -481,7 +530,7 @@ inline void letterBoxToBlob(const cv::Mat& image,
         float* blobPtr = buffer.blob.data();
         for (int y = 0; y < newH; ++y) {
             const int dstY = y + padTop;
-            const uchar* row = buffer.resized.ptr<uchar>(y);
+            const uchar* row = active->ptr<uchar>(y);
             const int rowOffset = dstY * dstW + padLeft;
             
             for (int x = 0; x < newW; ++x) {

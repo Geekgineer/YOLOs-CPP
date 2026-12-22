@@ -9,7 +9,7 @@
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 #include <vector>
 #include <string>
 #include <memory>
@@ -22,6 +22,7 @@
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
 #include "yolos/core/session_base.hpp"
+#include "yolos/core/output_checks.hpp"
 
 namespace yolos {
 namespace det {
@@ -100,6 +101,10 @@ public:
                                           float confThreshold = 0.4f,
                                           float iouThreshold = 0.45f) {
         // Optimized preprocessing with buffer reuse
+        preprocessing::validateInputImage(image, inputChannels_);
+        if (modelBatchSize_ > 1 && !image.empty()) {
+            return batchDetect({image}, confThreshold, iouThreshold)[0];
+        }
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_, actualSize, isDynamicInputShape_);
 
@@ -138,6 +143,13 @@ public:
                                                             float iouThreshold = 0.45f) {
         std::vector<std::vector<Detection>> results;
         if (images.empty()) return results;
+        preprocessing::validateInputImages(images, inputChannels_);
+
+        if (modelBatchSize_ > 1) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchDetectPacked(chunk, confThreshold, iouThreshold);
+            });
+        }
 
         if (supportsBatchSize(images.size()) && allOutputsAreFloat()) {
             try {
@@ -162,24 +174,20 @@ public:
     /// @param detections Vector of detections
     void drawDetections(cv::Mat& image, const std::vector<Detection>& detections) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBox(image, det.box, label, color);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBox(image, det.box, label, color);
         }
     }
 
     /// @brief Draw detections with semi-transparent mask fill
     void drawDetectionsWithMask(cv::Mat& image, const std::vector<Detection>& detections, float alpha = 0.4f) const {
         for (const auto& det : detections) {
-            if (det.classId >= 0 && static_cast<size_t>(det.classId) < classNames_.size()) {
-                std::string label = classNames_[det.classId] + ": " +
-                                   std::to_string(static_cast<int>(det.conf * 100)) + "%";
-                const cv::Scalar& color = classColors_[det.classId % classColors_.size()];
-                drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
-            }
+            std::string label = drawing::classLabel(classNames_, det.classId) + ": " +
+                               std::to_string(static_cast<int>(det.conf * 100)) + "%";
+            const cv::Scalar& color = drawing::classColor(classColors_, det.classId);
+            drawing::drawBoundingBoxWithMask(image, det.box, label, color, alpha);
         }
     }
 
@@ -199,6 +207,17 @@ public:
 protected:
     YOLOVersion version_{YOLOVersion::Auto};
     bool agnosticNms_{false};
+
+    /// @brief Class-aware NMS, or class-agnostic (across all classes) if enabled
+    void applyNms(const std::vector<BoundingBox>& boxes, const std::vector<float>& confs,
+                  const std::vector<int>& classIds, float confThreshold, float iouThreshold,
+                  std::vector<int>& indices) const {
+        if (agnosticNms_) {
+            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
+        } else {
+            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        }
+    }
     std::vector<std::string> classNames_;
     std::vector<cv::Scalar> classColors_;
     
@@ -270,8 +289,10 @@ protected:
                                                        float confThreshold,
                                                        float iouThreshold) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, 4+classes, detections]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[1] > 4; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const size_t numFeatures = outputShape[1];
         const size_t numDetections = outputShape[2];
@@ -332,14 +353,8 @@ protected:
             }
         }
 
-        // Class-agnostic NMS merges overlapping boxes across all classes (for large vocabularies).
-        // Class-aware batched NMS uses per-class offsets to prevent cross-class suppression.
         std::vector<int> indices;
-        if (agnosticNms_) {
-            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
-        } else {
-            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
-        }
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -356,8 +371,10 @@ protected:
                                                  float confThreshold,
                                                  float iouThreshold) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 5+classes]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] > 5; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const size_t numDetections = outputShape[1];
         const size_t numFeatures = outputShape[2];
@@ -398,6 +415,10 @@ protected:
                 }
             }
 
+            // As in YOLOv7: a single-class model does not train its class score
+            const float confidence = numClasses > 1 ? objConf * maxScore : objConf;
+            if (confidence <= confThreshold) continue;
+
             // Convert and descale in one step
             const float left = (centerX - width * 0.5f - padX) * invScale;
             const float top = (centerY - height * 0.5f - padY) * invScale;
@@ -409,12 +430,12 @@ protected:
             box.height = utils::clamp(static_cast<int>(height * invScale), 1, originalSize.height - box.y);
 
             boxes.push_back(box);
-            confs.push_back(objConf);
+            confs.push_back(confidence);
             classIds.push_back(classId);
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -431,8 +452,10 @@ protected:
                                                   float confThreshold,
                                                   float /*iouThreshold*/) {
         std::vector<Detection> detections;
+        const std::vector<int64_t> outputShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 6]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] == 6; });
         const float* rawOutput = outputTensors[0].GetTensorData<float>();
-        const std::vector<int64_t> outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
 
         const int numDetections = static_cast<int>(outputShape[1]);
 
@@ -477,10 +500,16 @@ protected:
             return postprocessStandard(originalSize, resizedShape, outputTensors, confThreshold, iouThreshold);
         }
 
+        const std::vector<int64_t> boxShape = outputs::checkedShape(
+            outputTensors[0], "[1, detections, 4]",
+            [](const std::vector<int64_t>& s) { return s.size() == 3 && s[0] >= 1 && s[2] == 4; });
+        const std::vector<int64_t> scoreShape = outputs::checkedShape(
+            outputTensors[1], "[1, detections, classes] matching the boxes",
+            [&](const std::vector<int64_t>& s) {
+                return s.size() == 3 && s[0] >= 1 && s[1] == boxShape[1] && s[2] >= 1;
+            });
         const float* boxOutput = outputTensors[0].GetTensorData<float>();
         const float* scoreOutput = outputTensors[1].GetTensorData<float>();
-        const std::vector<int64_t> boxShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
-        const std::vector<int64_t> scoreShape = outputTensors[1].GetTensorTypeAndShapeInfo().GetShape();
 
         const int numDetections = static_cast<int>(boxShape[1]);
         const int numClasses = static_cast<int>(scoreShape[2]);
@@ -528,7 +557,7 @@ protected:
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {

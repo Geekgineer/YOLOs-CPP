@@ -14,6 +14,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ============================================================================
 # Build Options
 # ============================================================================
+# Applications are only built by default when this is the top-level project, not
+# when consumed through add_subdirectory or FetchContent.
+string(COMPARE EQUAL "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" YOLOS_IS_TOP_LEVEL)
+option(YOLOS_BUILD_EXAMPLES "Build the YOLOs-CPP applications" ${YOLOS_IS_TOP_LEVEL})
 option(BUILD_EXAMPLES "Build example applications" OFF)
 option(ENABLE_WARNINGS "Enable compiler warnings" ON)
 
@@ -24,25 +28,25 @@ if(NOT DEFINED ONNXRUNTIME_DIR)
     # Try to find ONNX Runtime in common locations (platform-specific)
     if(WIN32)
         set(ONNXRUNTIME_SEARCH_PATHS
-            "${CMAKE_SOURCE_DIR}/onnxruntime-win-x64-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime-win-x64-gpu-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-win-x64-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-win-x64-gpu-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime"
             "$ENV{ONNXRUNTIME_DIR}"
             "$ENV{PROGRAMFILES}/onnxruntime"
         )
     elseif(APPLE)
         set(ONNXRUNTIME_SEARCH_PATHS
-            "${CMAKE_SOURCE_DIR}/onnxruntime-osx-arm64-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime-osx-x86_64-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-osx-arm64-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-osx-x86_64-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime"
             "/opt/onnxruntime"
             "$ENV{ONNXRUNTIME_DIR}"
         )
     else()
         set(ONNXRUNTIME_SEARCH_PATHS
-            "${CMAKE_SOURCE_DIR}/onnxruntime-linux-x64-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime-linux-x64-gpu-1.20.1"
-            "${CMAKE_SOURCE_DIR}/onnxruntime"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-linux-x64-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-linux-x64-gpu-1.20.1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime"
             "/opt/onnxruntime"
             "$ENV{ONNXRUNTIME_DIR}"
         )
@@ -75,16 +79,21 @@ message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR}")
 # ============================================================================
 # OpenCV
 # ============================================================================
-find_package(OpenCV REQUIRED)
+# Imported targets are directory-scoped. Ones created here are made global so that
+# a parent project can link yolos::yolos without finding them again.
+if(NOT TARGET opencv_core AND NOT TARGET opencv_world)
+    set(YOLOS_PROMOTE_OPENCV TRUE)
+endif()
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+set(YOLOS_OPENCV_LIBS ${OpenCV_LIBS})
+if(YOLOS_PROMOTE_OPENCV)
+    foreach(lib ${YOLOS_OPENCV_LIBS})
+        if(TARGET ${lib})
+            set_target_properties(${lib} PROPERTIES IMPORTED_GLOBAL TRUE)
+        endif()
+    endforeach()
+endif()
 message(STATUS "OpenCV: ${OpenCV_VERSION}")
-
-# ============================================================================
-# Include Directories
-# ============================================================================
-include_directories(
-    "${CMAKE_SOURCE_DIR}/include"
-    "${ONNXRUNTIME_DIR}/include"
-)
 
 # ============================================================================
 # Compiler Flags
@@ -111,29 +120,48 @@ find_package(Threads REQUIRED)
 # ============================================================================
 # ONNX Runtime Library
 # ============================================================================
-if(UNIX AND NOT APPLE)
-    set(ONNXRUNTIME_LIB "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so")
-    message(STATUS "Platform: Linux")
-elseif(APPLE)
-    set(ONNXRUNTIME_LIB "${ONNXRUNTIME_DIR}/lib/libonnxruntime.dylib")
-    message(STATUS "Platform: macOS")
-elseif(WIN32)
-    set(ONNXRUNTIME_LIB "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib")
-    message(STATUS "Platform: Windows")
+# ONNX Runtime 1.20.1 ships a broken CMake config, so the target is defined here.
+if(NOT TARGET onnxruntime::onnxruntime)
+    add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
+    set_target_properties(onnxruntime::onnxruntime PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
+    )
+    if(WIN32)
+        set_target_properties(onnxruntime::onnxruntime PROPERTIES
+            IMPORTED_LOCATION "${ONNXRUNTIME_DIR}/lib/onnxruntime.dll"
+            IMPORTED_IMPLIB "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib"
+        )
+        message(STATUS "Platform: Windows")
+    elseif(APPLE)
+        set_target_properties(onnxruntime::onnxruntime PROPERTIES
+            IMPORTED_LOCATION "${ONNXRUNTIME_DIR}/lib/libonnxruntime.dylib"
+        )
+        message(STATUS "Platform: macOS")
+    else()
+        set_target_properties(onnxruntime::onnxruntime PROPERTIES
+            IMPORTED_LOCATION "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so"
+        )
+        message(STATUS "Platform: Linux")
+    endif()
 endif()
+
+# ============================================================================
+# Library Target
+# ============================================================================
+add_library(yolos INTERFACE)
+add_library(yolos::yolos ALIAS yolos)
+target_include_directories(yolos INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_features(yolos INTERFACE cxx_std_17)
+target_link_libraries(yolos INTERFACE ${YOLOS_OPENCV_LIBS} onnxruntime::onnxruntime)
 
 # ============================================================================
 # Helper Function
 # ============================================================================
 function(add_yolo_executable name source)
     add_executable(${name} ${source})
-    target_include_directories(${name} PRIVATE 
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${ONNXRUNTIME_DIR}/include"    
-    )
     target_link_libraries(${name} PRIVATE 
+        yolos::yolos
         ${OpenCV_LIBS}
-        ${ONNXRUNTIME_LIB}
         Threads::Threads
     )
     
@@ -166,23 +194,26 @@ endfunction()
 # ============================================================================
 # Main Executables
 # ============================================================================
-add_yolo_executable(image_inference src/image_inference.cpp)
-add_yolo_executable(video_inference src/video_inference.cpp)
-add_yolo_executable(video_yolo26_all_tasks src/video_yolo26_all_tasks.cpp)
-add_yolo_executable(video_yolo26_seg_pose src/video_yolo26_seg_pose.cpp)
-add_yolo_executable(video_yoloe_seg src/video_yoloe_seg.cpp)
-add_yolo_executable(image_yoloe_seg src/image_yoloe_seg.cpp)
-add_yolo_executable(camera_inference src/camera_inference.cpp)
-add_yolo_executable(class_image_inference src/class_image_inference.cpp)
-add_yolo_executable(batch_image_inference src/batch_image_inference.cpp)
-add_yolo_executable(image_depth_inference src/image_depth_inference.cpp)
-add_yolo_executable(image_semantic_inference src/image_semantic_inference.cpp)
+if(YOLOS_BUILD_EXAMPLES)
+    # The applications also need imgcodecs, videoio and highgui
+    find_package(OpenCV REQUIRED)
 
-# ============================================================================
-# Examples (optional)
-# ============================================================================
-if(BUILD_EXAMPLES)
-    add_subdirectory(examples)
+    add_yolo_executable(image_inference src/image_inference.cpp)
+    add_yolo_executable(video_inference src/video_inference.cpp)
+    add_yolo_executable(video_yolo26_all_tasks src/video_yolo26_all_tasks.cpp)
+    add_yolo_executable(video_yolo26_seg_pose src/video_yolo26_seg_pose.cpp)
+    add_yolo_executable(video_yoloe_seg src/video_yoloe_seg.cpp)
+    add_yolo_executable(image_yoloe_seg src/image_yoloe_seg.cpp)
+    add_yolo_executable(camera_inference src/camera_inference.cpp)
+    add_yolo_executable(class_image_inference src/class_image_inference.cpp)
+    add_yolo_executable(batch_image_inference src/batch_image_inference.cpp)
+    add_yolo_executable(image_depth_inference src/image_depth_inference.cpp)
+    add_yolo_executable(image_semantic_inference src/image_semantic_inference.cpp)
+
+    # Examples (optional)
+    if(BUILD_EXAMPLES)
+        add_subdirectory(examples)
+    endif()
 endif()
 
 # ============================================================================

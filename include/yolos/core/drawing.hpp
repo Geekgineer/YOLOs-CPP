@@ -9,7 +9,8 @@
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -61,6 +62,22 @@ inline std::vector<cv::Scalar> generateColors(const std::vector<std::string>& cl
 
     colorCache[hashKey] = colors;
     return colors;
+}
+
+/// @brief Label for a class id; "class_<id>" when the names list has no entry for it
+inline std::string classLabel(const std::vector<std::string>& classNames, int classId) {
+    if (classId >= 0 && static_cast<size_t>(classId) < classNames.size()) {
+        return classNames[classId];
+    }
+    return "class_" + std::to_string(classId);
+}
+
+/// @brief Color for a class id; wraps around, and is green when there are no colors
+inline cv::Scalar classColor(const std::vector<cv::Scalar>& colors, int classId) {
+    if (colors.empty()) {
+        return cv::Scalar(0, 255, 0);
+    }
+    return colors[static_cast<size_t>(std::max(classId, 0)) % colors.size()];
 }
 
 /// @brief Get the Ultralytics pose palette colors

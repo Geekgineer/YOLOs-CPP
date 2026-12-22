@@ -17,18 +17,19 @@ Ultralytics reference run.
 | Segmentation | 8 | — | 8 | YOLOv8, v11, YOLO26 | ✅ Pass |
 | OBB | 7 | — | 7 | YOLOv8, v11, YOLO26 | ✅ Pass |
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
-| API (batch + in-memory) | — | 22 | 22 | synthetic ONNX (no weights needed) | ✅ Pass |
+| API (batch, in-memory, model checks) | — | 79 | 79 | synthetic ONNX (no weights needed) | ✅ Pass |
 | Depth | 7 | 34 (postprocessing + synthetic) | 41 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
 | Semantic | 6 | 17 (postprocessing + synthetic) | 23 | yolo26n-sem (dense class-map parity) | ✅ Pass |
-| **Total** | **56** | **83** | **139** | | **100%** |
+| NMS | — | 16 | 16 | none (no models or ONNX Runtime) | ✅ Pass |
+| **Total** | **56** | **156** | **212** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
 Detection, classification, depth and semantic compile their self-contained tests into the same
 `compare_*` binary as their parity tests, so both halves run in one job. The API
-suite is its own binary, `test_api_batch_and_memory`, with no parity half.
+suite has its own binaries, all named `test_api_*`, with no parity half.
 
-Of the 83 self-contained tests, 40 need nothing but the compiler and can be run
+Of the 156 self-contained tests, 65 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
@@ -37,11 +38,16 @@ cd build
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
 ./compare_depth_results --gtest_filter='ResizeAlignCorners.*:CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 22
 ./compare_semantic_results --gtest_filter='SemanticCropLetterboxAndResize.*:SemanticDrawing.*'    #  8
+./test_api_batch_and_memory     --gtest_filter='PreprocessingAliasing.*'     #  2
+./test_api_names_metadata                                                  #  6
+./test_api_class_labels         --gtest_filter='ClassLabels.FallsBackToClassId'  #  1
+./test_nms                                                                 # 16
 ```
 
-The remaining 43 — the 22 API tests, 12 `SyntheticDepthTest` cases, and 9
+The remaining 91 — the other 70 API tests, 12 `SyntheticDepthTest` cases, and 9
 `SyntheticSemanticTest` cases — need Python to generate their synthetic ONNX models
-first (`make_synthetic_models.py`), but never run Ultralytics inference.
+first (the `make_*.py` scripts in `tests/api`, `tests/depth`, and `tests/semantic`),
+but never run Ultralytics inference.
 
 ## Requirements
 

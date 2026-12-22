@@ -26,7 +26,7 @@
 //   YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
