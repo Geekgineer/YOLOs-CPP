@@ -752,5 +752,54 @@ inline void cropLetterboxAndResize(const cv::Mat& map,
     cv::resize(cropped, out, originalSize, 0, 0, interpolation);
 }
 
+/// @brief Bilinear resize of a dense map with corner pixels aligned
+/// @param map Dense single-channel map (CV_32FC1)
+/// @param out Result, sized to @p size; always a fresh buffer
+/// @param size Target size
+/// @note Equivalent to torch.nn.functional.interpolate(mode="bilinear",
+///       align_corners=True). cv::resize(INTER_LINEAR) aligns pixel centres
+///       instead, so it cannot be used for this.
+inline void resizeBilinearAlignCorners(const cv::Mat& map, cv::Mat& out, const cv::Size& size) {
+    CV_Assert(!map.empty() && map.type() == CV_32FC1);
+    CV_Assert(size.width > 0 && size.height > 0);
+
+    if (map.size() == size) {
+        out = map.clone();
+        return;
+    }
+
+    // Source neighbours and weight for every destination index along one axis
+    struct Sample { int i0; int i1; float w; };
+    const auto axis = [](int in, int count) {
+        const double step = count > 1 ? static_cast<double>(in - 1) / (count - 1) : 0.0;
+        std::vector<Sample> samples(count);
+        for (int i = 0; i < count; ++i) {
+            const double src = i * step;
+            const int i0 = std::min(static_cast<int>(src), in - 1);
+            samples[i] = {i0, std::min(i0 + 1, in - 1), static_cast<float>(src - i0)};
+        }
+        return samples;
+    };
+
+    const std::vector<Sample> xs = axis(map.cols, size.width);
+    const std::vector<Sample> ys = axis(map.rows, size.height);
+
+    cv::Mat result(size, CV_32FC1);
+    cv::parallel_for_(cv::Range(0, size.height), [&](const cv::Range& rows) {
+        for (int y = rows.start; y < rows.end; ++y) {
+            const float* top = map.ptr<float>(ys[y].i0);
+            const float* bottom = map.ptr<float>(ys[y].i1);
+            float* dst = result.ptr<float>(y);
+            for (int x = 0; x < size.width; ++x) {
+                const Sample& s = xs[x];
+                const float a = top[s.i0] + s.w * (top[s.i1] - top[s.i0]);
+                const float b = bottom[s.i0] + s.w * (bottom[s.i1] - bottom[s.i0]);
+                dst[x] = a + ys[y].w * (b - a);
+            }
+        }
+    });
+    out = result;
+}
+
 } // namespace preprocessing
 } // namespace yolos

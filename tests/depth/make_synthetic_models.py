@@ -9,6 +9,10 @@ depth_synthetic.onnx emits a fixed depth ramp from 1 m to 10 m across the
 width, independent of the input, which makes the expected postprocessing
 result exactly computable.
 
+depth_mean.onnx and depth_mean_dynamic.onnx emit a constant map equal to the mean
+of the first (red) input channel, so a test can see what preprocessing fed the
+network: any letterbox padding pulls the mean away from the image's own value.
+
 not_depth.onnx has a detection-shaped output so the constructor's validation
 can be tested.
 
@@ -52,6 +56,30 @@ def write_models(out_dir):
         nodes, inits, [images],
         [helper.make_tensor_value_info("output0", TensorProto.FLOAT, [1, 1, SIZE, SIZE])],
     )
+
+    # ---- depth_mean[_dynamic].onnx: every pixel = mean of input channel 0 ----
+    for name, h, w in (("depth_mean.onnx", SIZE, SIZE),
+                       ("depth_mean_dynamic.onnx", "height", "width")):
+        nodes = [
+            helper.make_node("Gather", ["images", "_zero"], ["red"], axis=1),
+            helper.make_node("ReduceMean", ["red"], ["mean"], axes=[1, 2], keepdims=1),
+            helper.make_node("Unsqueeze", ["mean", "_axis1"], ["mean4d"]),
+            helper.make_node("Shape", ["images"], ["in_shape"]),
+            helper.make_node("Gather", ["in_shape", "_out_dims"], ["hw"], axis=0),
+            helper.make_node("Concat", ["_one_one", "hw"], ["out_shape"], axis=0),
+            helper.make_node("Expand", ["mean4d", "out_shape"], ["output0"]),
+        ]
+        inits = [
+            numpy_helper.from_array(np.array(0, dtype=np.int64), "_zero"),
+            numpy_helper.from_array(np.array([1], dtype=np.int64), "_axis1"),
+            numpy_helper.from_array(np.array([2, 3], dtype=np.int64), "_out_dims"),
+            numpy_helper.from_array(np.array([1, 1], dtype=np.int64), "_one_one"),
+        ]
+        _save(
+            os.path.join(out_dir, name), nodes, inits,
+            [helper.make_tensor_value_info("images", TensorProto.FLOAT, [1, 3, h, w])],
+            [helper.make_tensor_value_info("output0", TensorProto.FLOAT, [1, 1, h, w])],
+        )
 
     # ---- not_depth.onnx: detection-shaped output, must be rejected ----
     det = np.zeros((1, 84, 100), dtype=np.float32)

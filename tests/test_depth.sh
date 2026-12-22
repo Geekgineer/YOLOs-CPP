@@ -23,7 +23,9 @@ install_uv
 # onnxruntime lets Ultralytics run the exported ONNX for the reference; onnxslim
 # is what simplify=True needs. Without them the export only warns, but the
 # Ultralytics ONNX prediction fails outright.
-install_python_packages ultralytics onnx numpy tqdm onnxruntime onnxslim
+# OpenCV 5 rounds bilinear resizes differently from the OpenCV 4 that the C++ side is
+# built with; that alone puts depth outside the parity limits, so keep both on 4.
+install_python_packages ultralytics onnx numpy tqdm onnxruntime onnxslim "opencv-python<5"
 
 # ============================================================================
 # Synthetic models for the self-contained tests

@@ -2,8 +2,9 @@
 Depth ground truth from Ultralytics.
 
 Runs the exported ONNX through Ultralytics' own DepthPredictor so the reference
-includes its exact preprocessing (LetterBox) and postprocessing
-(ops.scale_masks: crop letterbox padding, bilinear rescale to the original size).
+includes its exact preprocessing (LetterBox with scale_fill: stretch to the input
+size) and postprocessing (bilinear align_corners=True resize to the input size,
+then to the original size).
 
 Dense float maps do not fit the JSON pattern the other suites use, so each map is
 written as raw float32 alongside a JSON index holding its shape and range.
