@@ -77,7 +77,7 @@ YOLOs-CPP unifies everything under one roof:
 |--------------|-------------|
 | **Unified API** | Same interface for YOLOv5 through YOLO26 |
 | **All Tasks** | Detection, Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 50 Ultralytics-parity tests + 57 self-contained tests, CI/CD pipeline |
+| **Battle-Tested** | 50 Ultralytics-parity tests + 62 self-contained tests, CI/CD pipeline |
 | **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
 | **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
 | **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
@@ -425,8 +425,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 27 of the 57 need
-nothing but the compiler; the other 30 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 27 of the 62 need
+nothing but the compiler; the other 35 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -437,8 +437,8 @@ nothing but the compiler; the other 30 use Python only to generate a synthetic m
 | Classification | 6 | 7 | 13 | ✅ |
 | Depth | 7 | 25 | 32 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
-| API (batch + in-memory) | — | 22 | 22 | ✅ |
-| **Total** | **50** | **57** | **107** | ✅ |
+| API (batch + in-memory) | — | 27 | 27 | ✅ |
+| **Total** | **50** | **62** | **112** | ✅ |
 
 Each suite runs as its own CI job across the eight tasks above.
 
