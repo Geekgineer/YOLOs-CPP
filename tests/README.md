@@ -19,8 +19,8 @@ Ultralytics reference run.
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
 | API (batch + in-memory) | — | 22 | 22 | synthetic ONNX (no weights needed) | ✅ Pass |
 | Depth | 7 | 34 (postprocessing + synthetic) | 41 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
-| Semantic | 6 | 16 (postprocessing + synthetic) | 22 | yolo26n-sem (dense class-map parity) | ✅ Pass |
-| **Total** | **56** | **82** | **138** | | **100%** |
+| Semantic | 6 | 17 (postprocessing + synthetic) | 23 | yolo26n-sem (dense class-map parity) | ✅ Pass |
+| **Total** | **56** | **83** | **139** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
@@ -28,7 +28,7 @@ Detection, classification, depth and semantic compile their self-contained tests
 `compare_*` binary as their parity tests, so both halves run in one job. The API
 suite is its own binary, `test_api_batch_and_memory`, with no parity half.
 
-Of the 82 self-contained tests, 39 need nothing but the compiler and can be run
+Of the 83 self-contained tests, 40 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
@@ -36,7 +36,7 @@ cd build
 ./compare_detection_results     --gtest_filter='LetterboxConsistency.*'   #  3
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
 ./compare_depth_results --gtest_filter='ResizeAlignCorners.*:CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 22
-./compare_semantic_results --gtest_filter='SemanticCropLetterboxAndResize.*:SemanticDrawing.*'    #  7
+./compare_semantic_results --gtest_filter='SemanticCropLetterboxAndResize.*:SemanticDrawing.*'    #  8
 ```
 
 The remaining 43 — the 22 API tests, 12 `SyntheticDepthTest` cases, and 9

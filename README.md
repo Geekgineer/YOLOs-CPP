@@ -77,7 +77,7 @@ YOLOs-CPP unifies everything under one roof:
 |--------------|-------------|
 | **Unified API** | Same interface for YOLOv5 through YOLO26 |
 | **All Tasks** | Detection, Segmentation, Semantic Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 56 Ultralytics-parity tests + 73 self-contained tests, CI/CD pipeline |
+| **Battle-Tested** | 56 Ultralytics-parity tests + 83 self-contained tests, CI/CD pipeline |
 | **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
 | **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
 | **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
@@ -438,8 +438,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 34 of the 73 need
-nothing but the compiler; the other 39 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 40 of the 83 need
+nothing but the compiler; the other 43 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -448,11 +448,11 @@ nothing but the compiler; the other 39 use Python only to generate a synthetic m
 | Pose | 7 | — | 7 | ✅ |
 | OBB | 7 | — | 7 | ✅ |
 | Classification | 6 | 7 | 13 | ✅ |
-| Depth | 7 | 25 | 32 | ✅ |
-| Semantic | 6 | 16 | 22 | ✅ |
+| Depth | 7 | 34 | 41 | ✅ |
+| Semantic | 6 | 17 | 23 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
 | API (batch + in-memory) | — | 22 | 22 | ✅ |
-| **Total** | **56** | **73** | **129** | ✅ |
+| **Total** | **56** | **83** | **139** | ✅ |
 
 Each suite runs as its own CI job across the nine tasks above.
 

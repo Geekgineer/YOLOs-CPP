@@ -170,7 +170,7 @@ struct Segmentation {
 
 ### `yolos::seg::YOLOSegDetector`
 
-Supports YOLOv8-seg, YOLOv11-seg, and YOLO26-seg.
+Supports YOLOv8-seg, YOLOv11-seg, and YOLO26-seg. For a single dense per-pixel class map with no boxes or separate object instances, use [`yolos::sem`](#semantic-segmentation--yolossem) instead.
 
 ```cpp
 YOLOSegDetector(
@@ -534,7 +534,9 @@ YOLO("yolo26n-depth.pt").export(format="onnx")
 
 ## Semantic Segmentation — `yolos::sem`
 
-Defined in `yolos/tasks/semantic.hpp`. Requires a YOLO26 `-sem` model (or a 4D `[B, nc, H, W]` float32 logit export).
+Defined in `yolos/tasks/semantic.hpp`. Requires a YOLO26 `-sem` model (or a 4D `[B, nc, H, W]` float32 logit export). When an ONNX model carries `task` metadata, non-semantic exports (including depth models) are rejected by the constructor.
+
+Use `yolos::seg` when you need individual object instances (bounding boxes, confidence scores, and one binary mask per object). Use `yolos::sem` when you want a single class ID for every pixel in the scene with no instance separation.
 
 ### `yolos::sem::YOLOSemanticSegmenter`
 
@@ -559,9 +561,9 @@ cv::Mat segment(const cv::Mat& image);
 // Segment many images in one ONNX Runtime call (see Batch Inference)
 std::vector<cv::Mat> batchSegment(const std::vector<cv::Mat>& images);
 
-// Blend colorized semantic labels over the image
+// Blend colorized semantic labels over the image (negative ignoreIndex disables masking; e.g., pass 255 for void)
 void drawSemantic(cv::Mat& image, const cv::Mat& classMap,
-                  float alpha = 0.5f, int ignoreIndex = 255) const;
+                  float alpha = 0.5f, int ignoreIndex = -1) const;
 ```
 
 **Factory function:**
@@ -579,11 +581,11 @@ std::unique_ptr<YOLOSemanticSegmenter> yolos::sem::createSemanticSegmenter(
 ```cpp
 cv::Mat colorizeSemanticMask(const cv::Mat& classMap,
                              const std::vector<cv::Scalar>& colors = {},
-                             int ignoreIndex = 255);
+                             int ignoreIndex = -1);
 
 void drawSemanticMask(cv::Mat& image, const cv::Mat& classMap,
                       const std::vector<cv::Scalar>& colors = {},
-                      float alpha = 0.5f, int ignoreIndex = 255);
+                      float alpha = 0.5f, int ignoreIndex = -1);
 ```
 
 **Exporting a semantic segmentation model:**
@@ -665,6 +667,7 @@ std::vector<std::vector<yolos::det::Detection>> results = detector.batchDetect(i
 |---|---|---|
 | Detection | `batchDetect(images, conf, iou)` | `std::vector<std::vector<Detection>>` |
 | Segmentation | `batchSegment(images, conf, iou)` | `std::vector<std::vector<Segmentation>>` |
+| Semantic Segmentation | `batchSegment(images)` | `std::vector<cv::Mat>` |
 | Pose | `batchDetect(images, conf, iou)` | `std::vector<std::vector<PoseResult>>` |
 | OBB | `batchDetect(images, conf, iou, maxDet)` | `std::vector<std::vector<OBBResult>>` |
 | Classification | `batchClassify(images)` | `std::vector<ClassificationResult>` |
