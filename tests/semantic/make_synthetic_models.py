@@ -49,7 +49,7 @@ def write_models(out_dir):
     images_1 = helper.make_tensor_value_info("images", TensorProto.FLOAT, [1, 3, SIZE, SIZE])
     images_dyn = helper.make_tensor_value_info("images", TensorProto.FLOAT, ["batch", 3, SIZE, SIZE])
 
-    # 1. semantic_uint8_synthetic.onnx: [1, 320, 320] uint8 with ONNX `names` metadata
+    # 1. semantic_uint8_synthetic.onnx: [1, 320, 320] uint8 with ONNX `task` and `names` metadata
     stripes = _vertical_stripes_uint8()
     _save(
         os.path.join(out_dir, "semantic_uint8_synthetic.onnx"),
@@ -57,7 +57,10 @@ def write_models(out_dir):
         [numpy_helper.from_array(stripes, "_cls_const")],
         [images_1],
         [helper.make_tensor_value_info("output0", TensorProto.UINT8, [1, SIZE, SIZE])],
-        metadata={"names": "{0: 'road', 1: 'sidewalk', 2: 'building', 3: 'sky', 4: 'car'}"},
+        metadata={
+            "task": "semantic",
+            "names": "{0: 'road', 1: 'sidewalk', 2: 'building', 3: 'sky', 4: 'car'}",
+        },
     )
 
     # 2. semantic_uint8_dynamic_batch.onnx: ["batch", 320, 320] uint8 dependent on per-image mean
@@ -149,6 +152,17 @@ def write_models(out_dir):
             helper.make_tensor_value_info("output0", TensorProto.FLOAT, [1, 116, 100]),
             helper.make_tensor_value_info("output1", TensorProto.FLOAT, [1, 32, 80, 80]),
         ],
+    )
+
+    # 8. not_semantic_depth.onnx: [1, 1, 320, 320] float32 with task=depth metadata, must be rejected
+    depth = np.ones((1, 1, SIZE, SIZE), dtype=np.float32)
+    _save(
+        os.path.join(out_dir, "not_semantic_depth.onnx"),
+        [helper.make_node("Identity", ["_depth_const"], ["output0"])],
+        [numpy_helper.from_array(depth, "_depth_const")],
+        [images_1],
+        [helper.make_tensor_value_info("output0", TensorProto.FLOAT, [1, 1, SIZE, SIZE])],
+        metadata={"task": "depth"},
     )
 
 

@@ -35,19 +35,25 @@ inline std::vector<std::string> parseUltralyticsNamesMetadata(const std::string&
     return out;
 }
 
-/// Read Ultralytics `names` custom metadata from an ONNX session, if present.
-inline std::vector<std::string> tryGetExportedClassNames(const Ort::Session& session) {
+/// Read an arbitrary custom metadata string from an ONNX session (empty if absent).
+inline std::string tryGetCustomMetadata(const Ort::Session& session, const std::string& key) {
     Ort::AllocatorWithDefaultOptions allocator;
     Ort::ModelMetadata meta = session.GetModelMetadata();
-    auto namesAlloc = meta.LookupCustomMetadataMapAllocated("names", allocator);
-    if (!namesAlloc) {
+    auto valueAlloc = meta.LookupCustomMetadataMapAllocated(key.c_str(), allocator);
+    if (!valueAlloc) {
         return {};
     }
-    const char* p = namesAlloc.get();
-    if (!p || !*p) {
+    const char* p = valueAlloc.get();
+    return (p && *p) ? std::string(p) : std::string();
+}
+
+/// Read Ultralytics `names` custom metadata from an ONNX session, if present.
+inline std::vector<std::string> tryGetExportedClassNames(const Ort::Session& session) {
+    const std::string raw = tryGetCustomMetadata(session, "names");
+    if (raw.empty()) {
         return {};
     }
-    return parseUltralyticsNamesMetadata(std::string(p));
+    return parseUltralyticsNamesMetadata(raw);
 }
 
 } // namespace onnxmeta

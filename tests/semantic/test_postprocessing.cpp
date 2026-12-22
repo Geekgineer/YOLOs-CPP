@@ -155,6 +155,22 @@ TEST(SemanticDrawing, DrawLeavesIgnoredPixelsUntouchedAndResizesNearest) {
     EXPECT_EQ(cv::Vec3b(50, 150, 50), image.at<cv::Vec3b>(3, 3));
 }
 
+TEST(SemanticDrawing, DefaultIgnoreIndexDrawsClass255) {
+    cv::Mat image(2, 2, CV_8UC3, cv::Scalar(100, 100, 100));
+    cv::Mat classMap = (cv::Mat_<uchar>(2, 2) << 0, 255, 255, 0);
+    std::vector<cv::Scalar> colors(256, cv::Scalar(0, 0, 0));
+    colors[0] = cv::Scalar(0, 200, 0);
+    colors[255] = cv::Scalar(200, 0, 0);
+
+    const cv::Mat colored = yolos::drawing::colorizeSemanticMask(classMap, colors);
+    EXPECT_EQ(cv::Vec3b(200, 0, 0), colored.at<cv::Vec3b>(0, 1));
+    EXPECT_EQ(cv::Vec3b(200, 0, 0), colored.at<cv::Vec3b>(1, 0));
+
+    yolos::drawing::drawSemanticMask(image, classMap, colors, 0.5f);
+    EXPECT_EQ(cv::Vec3b(150, 50, 50), image.at<cv::Vec3b>(0, 1));
+    EXPECT_EQ(cv::Vec3b(150, 50, 50), image.at<cv::Vec3b>(1, 0));
+}
+
 TEST(SemanticDrawing, EmptyMaskIsNoOp) {
     cv::Mat image(8, 8, CV_8UC3, cv::Scalar(12, 34, 56));
     const cv::Mat before = image.clone();
@@ -310,6 +326,9 @@ TEST_F(SyntheticSemanticTest, RejectsNonSemanticModels) {
         std::runtime_error);
     EXPECT_THROW(
         yolos::sem::YOLOSemanticSegmenter(semanticModelPath("not_semantic_instseg.onnx"), "", false),
+        std::runtime_error);
+    EXPECT_THROW(
+        yolos::sem::YOLOSemanticSegmenter(semanticModelPath("not_semantic_depth.onnx"), "", false),
         std::runtime_error);
 }
 

@@ -515,11 +515,11 @@ inline void blendSemanticMaskImpl(cv::Mat& image,
 /// @brief Colorize a semantic class-ID map into a BGR image
 /// @param classMap Per-pixel class IDs (CV_8UC1 or CV_32SC1)
 /// @param colors BGR palette indexed by class ID (wraps modulo size; empty uses a 256-color default)
-/// @param ignoreIndex Class ID rendered as black (0, 0, 0), e.g. 255
+/// @param ignoreIndex Class ID rendered as black (0, 0, 0); negative disables (default -1; e.g., pass 255 for void)
 /// @return BGR CV_8UC3 image at @p classMap's size, or empty cv::Mat if @p classMap is empty
 inline cv::Mat colorizeSemanticMask(const cv::Mat& classMap,
                                     const std::vector<cv::Scalar>& colors = {},
-                                    int ignoreIndex = 255) {
+                                    int ignoreIndex = -1) {
     if (classMap.empty()) {
         return cv::Mat();
     }
@@ -568,12 +568,12 @@ inline cv::Mat colorizeSemanticMask(const cv::Mat& classMap,
 /// @param classMap Per-pixel class IDs (CV_8UC1 or CV_32SC1); resized with INTER_NEAREST if sizes differ
 /// @param colors BGR palette indexed by class ID (empty uses a 256-color default)
 /// @param alpha Blend factor for valid pixels in [0, 1]
-/// @param ignoreIndex Class ID left completely unblended (e.g. 255)
+/// @param ignoreIndex Class ID left completely unblended; negative disables (default -1; e.g., pass 255 for void)
 inline void drawSemanticMask(cv::Mat& image,
                              const cv::Mat& classMap,
                              const std::vector<cv::Scalar>& colors = {},
                              float alpha = 0.5f,
-                             int ignoreIndex = 255) {
+                             int ignoreIndex = -1) {
     if (image.empty() || classMap.empty()) {
         return;
     }

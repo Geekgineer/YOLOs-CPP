@@ -15,6 +15,7 @@
 #include <opencv2/opencv.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -142,11 +143,11 @@ public:
     /// @param image Image to draw on, modified in place (CV_8UC3)
     /// @param classMap Class-ID map returned by segment()
     /// @param alpha Overlay opacity in [0, 1]
-    /// @param ignoreIndex Class ID left unblended (e.g., 255)
+    /// @param ignoreIndex Class ID left unblended; negative disables (default -1; e.g., pass 255 for void)
     void drawSemantic(cv::Mat& image,
                       const cv::Mat& classMap,
                       float alpha = 0.5f,
-                      int ignoreIndex = 255) const {
+                      int ignoreIndex = -1) const {
         drawing::drawSemanticMask(image, classMap, classColors_, alpha, ignoreIndex);
     }
 
@@ -229,6 +230,23 @@ private:
 
     /// @brief Fail fast when handed a model that is not a semantic segmentation export
     void validateSemanticOutput() {
+        std::string task;
+        try {
+            task = utils::trimString(onnxmeta::tryGetCustomMetadata(session_, "task"));
+        } catch (...) {
+            task.clear();
+        }
+        if (!task.empty()) {
+            std::string lowerTask = task;
+            std::transform(lowerTask.begin(), lowerTask.end(), lowerTask.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            if (lowerTask != "semantic") {
+                throw std::runtime_error(
+                    "ONNX model metadata reports task '" + task +
+                    "', expected 'semantic'. Use the task-specific class for this model.");
+            }
+        }
+
         if (numOutputNodes_ != 1) {
             throw std::runtime_error(
                 "Expected 1 output node for a semantic segmentation model, got " +
