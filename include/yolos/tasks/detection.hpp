@@ -398,6 +398,10 @@ protected:
                 }
             }
 
+            // As in YOLOv7: a single-class model does not train its class score
+            const float confidence = numClasses > 1 ? objConf * maxScore : objConf;
+            if (confidence <= confThreshold) continue;
+
             // Convert and descale in one step
             const float left = (centerX - width * 0.5f - padX) * invScale;
             const float top = (centerY - height * 0.5f - padY) * invScale;
@@ -409,7 +413,7 @@ protected:
             box.height = utils::clamp(static_cast<int>(height * invScale), 1, originalSize.height - box.y);
 
             boxes.push_back(box);
-            confs.push_back(objConf);
+            confs.push_back(confidence);
             classIds.push_back(classId);
         }
 

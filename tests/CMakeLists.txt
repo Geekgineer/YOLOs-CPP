@@ -223,6 +223,10 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
         ${api_path}/test_batch_and_memory.cpp)
 
     list(APPEND API_TEST_EXES test_api_batch_and_memory)
+
+    add_executable(test_api_yolov7_confidence
+        ${api_path}/test_yolov7_confidence.cpp)
+    list(APPEND API_TEST_EXES test_api_yolov7_confidence)
 endif()
 
 # ============================================================================
