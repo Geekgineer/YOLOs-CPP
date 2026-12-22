@@ -425,8 +425,8 @@ cd tests
 Two kinds of test run in every suite. **Parity** tests compare C++ output against a
 fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
 assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 27 of the 57 need
-nothing but the compiler; the other 30 use Python only to generate a synthetic model.
+values — no downloaded weights and no Ultralytics reference run. 29 of the 62 need
+nothing but the compiler; the other 33 use Python only to generate a synthetic model.
 
 | Task | Parity | Self-contained | Total | Status |
 |------|-------:|---------------:|------:|:------:|
@@ -437,8 +437,8 @@ nothing but the compiler; the other 30 use Python only to generate a synthetic m
 | Classification | 6 | 7 | 13 | ✅ |
 | Depth | 7 | 25 | 32 | ✅ |
 | YOLOE | 8 | — | 8 | ✅ |
-| API (batch + in-memory) | — | 22 | 22 | ✅ |
-| **Total** | **50** | **57** | **107** | ✅ |
+| API (batch + in-memory) | — | 27 | 27 | ✅ |
+| **Total** | **50** | **62** | **112** | ✅ |
 
 Each suite runs as its own CI job across the eight tasks above.
 

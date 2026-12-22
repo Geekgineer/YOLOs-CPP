@@ -17,9 +17,9 @@ Ultralytics reference run.
 | Segmentation | 8 | — | 8 | YOLOv8, v11, YOLO26 | ✅ Pass |
 | OBB | 7 | — | 7 | YOLOv8, v11, YOLO26 | ✅ Pass |
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
-| API (batch + in-memory) | — | 22 | 22 | synthetic ONNX (no weights needed) | ✅ Pass |
+| API (batch + in-memory) | — | 27 | 27 | synthetic ONNX (no weights needed) | ✅ Pass |
 | Depth | 7 | 34 (postprocessing + synthetic) | 41 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
-| **Total** | **50** | **66** | **116** | | **100%** |
+| **Total** | **50** | **71** | **121** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
@@ -27,7 +27,7 @@ Detection, classification and depth compile their self-contained tests into the 
 `compare_*` binary as their parity tests, so both halves run in one job. The API
 suite is its own binary, `test_api_batch_and_memory`, with no parity half.
 
-Of the 66 self-contained tests, 32 need nothing but the compiler and can be run
+Of the 71 self-contained tests, 34 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
@@ -35,9 +35,10 @@ cd build
 ./compare_detection_results     --gtest_filter='LetterboxConsistency.*'   #  3
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
 ./compare_depth_results --gtest_filter='ResizeAlignCorners.*:CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 22
+./test_api_batch_and_memory     --gtest_filter='PreprocessingAliasing.*'     #  2
 ```
 
-The remaining 34 — the 22 API tests and the 12 `SyntheticDepthTest` cases — need
+The remaining 37 — the other 25 API tests and the 12 `SyntheticDepthTest` cases — need
 Python to generate their synthetic ONNX models first (`make_synthetic_models.py`),
 but never run Ultralytics inference.
 
