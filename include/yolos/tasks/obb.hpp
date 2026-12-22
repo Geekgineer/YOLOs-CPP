@@ -102,6 +102,7 @@ public:
                                   float iouThreshold = 0.45f,
                                   int maxDet = 300) {
         // Optimized preprocessing with buffer reuse
+        preprocessing::validateInputImage(image, inputChannels_);
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_, actualSize, isDynamicInputShape_);
 
@@ -134,6 +135,7 @@ public:
                                                             int maxDet = 300) {
         std::vector<std::vector<OBBResult>> results;
         if (images.empty()) return results;
+        preprocessing::validateInputImages(images, inputChannels_);
 
         if (supportsBatchSize(images.size()) && allOutputsAreFloat()) {
             try {

@@ -159,6 +159,7 @@ public:
     /// @return Classification result
     ClassificationResult classify(const cv::Mat& image) {
         if (image.empty()) return {};
+        preprocessing::validateInputImage(image, 3);
 
         // Preprocess
         std::vector<int64_t> inputTensorShape;
@@ -192,6 +193,7 @@ public:
     std::vector<ClassificationResult> batchClassify(const std::vector<cv::Mat>& images) {
         std::vector<ClassificationResult> results;
         if (images.empty()) return results;
+        preprocessing::validateInputImages(images, 3);
 
         const bool anyEmpty = std::any_of(images.begin(), images.end(),
                                           [](const cv::Mat& m) { return m.empty(); });

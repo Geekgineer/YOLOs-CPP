@@ -12,6 +12,8 @@
 #include <opencv2/opencv.hpp>
 #include <cmath>
 #include <vector>
+#include <string>
+#include <stdexcept>
 
 #include "yolos/core/types.hpp"
 #include "yolos/core/utils.hpp"
@@ -43,6 +45,22 @@ struct InferenceBuffer {
 // ============================================================================
 // LetterBox Resizing
 // ============================================================================
+
+/// @brief Reject images that preprocessing would silently misread
+/// @param image Input image; empty images are left to the caller
+/// @param channels Channel count the model takes
+/// @throws std::invalid_argument unless the image is 8-bit with that many channels
+inline void validateInputImage(const cv::Mat& image, int channels) {
+    if (image.empty() || (image.depth() == CV_8U && image.channels() == channels)) return;
+    throw std::invalid_argument("Unsupported input image: expected " +
+                                std::string(cv::typeToString(CV_MAKETYPE(CV_8U, channels))) +
+                                ", got " + std::string(cv::typeToString(image.type())));
+}
+
+/// @brief validateInputImage() for every image of a batch
+inline void validateInputImages(const std::vector<cv::Mat>& images, int channels) {
+    for (const auto& image : images) validateInputImage(image, channels);
+}
 
 /// @brief Resize an image with letterboxing to maintain aspect ratio
 /// @param image Input image

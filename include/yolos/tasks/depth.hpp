@@ -68,6 +68,7 @@ public:
         if (image.empty()) {
             return cv::Mat();
         }
+        preprocessing::validateInputImage(image, inputChannels_);
 
         // Stretch to the input size. Kept local: it may alias the caller's image.
         cv::Mat stretched = image;
