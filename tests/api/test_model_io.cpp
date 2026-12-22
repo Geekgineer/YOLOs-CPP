@@ -46,8 +46,9 @@ void expectRejected(Call call, const std::string& expected, const std::string& a
 
 /// Run `single` and `batch` against every unsupported type for a 3-channel model.
 template <typename Single, typename Batch>
-void expectBadImagesRejected(Single single, Batch batch) {
-    for (const int type : {CV_8UC1, CV_8UC4, CV_16UC3, CV_32FC3}) {
+void expectBadImagesRejected(Single single, Batch batch,
+                             const std::vector<int>& types = {CV_8UC1, CV_8UC4, CV_16UC3, CV_32FC3}) {
+    for (const int type : types) {
         const std::string actual = cv::typeToString(type);
         expectRejected([&] { single(image(type)); }, "CV_8UC3", actual);
         // The bad image is not the first one: every image must be checked.
@@ -128,10 +129,20 @@ TEST(InputImageCheck, Obb) {
 TEST(InputImageCheck, Classification) {
     yolos::cls::YOLOClassifier model(modelPath("cls_dynamic.onnx"), "", false);
     expectBadImagesRejected([&](const cv::Mat& m) { model.classify(m); },
-                            [&](const std::vector<cv::Mat>& m) { model.batchClassify(m); });
+                            [&](const std::vector<cv::Mat>& m) { model.batchClassify(m); },
+                            {CV_8UC1, CV_16UC3, CV_32FC3});
     // An empty slot sends the batch down the per-image path; still checked.
     expectRejected([&] { model.batchClassify({cv::Mat(), image(CV_32FC3)}); },
                    "CV_8UC3", "CV_32FC3");
+}
+
+TEST(InputImageCheck, ClassificationAcceptsBgraLikeBgr) {
+    yolos::cls::YOLOClassifier model(modelPath("cls_dynamic.onnx"), "", false);
+    const auto bgr = model.classify(image(CV_8UC3));
+    const auto bgra = model.classify(image(CV_8UC4));
+    EXPECT_EQ(bgr.classId, bgra.classId);
+    EXPECT_FLOAT_EQ(bgr.confidence, bgra.confidence);
+    EXPECT_EQ(2u, model.batchClassify({image(CV_8UC3), image(CV_8UC4)}).size());
 }
 
 TEST(InputImageCheck, Depth) {

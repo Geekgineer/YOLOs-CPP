@@ -160,7 +160,7 @@ public:
     /// @return Classification result
     ClassificationResult classify(const cv::Mat& image) {
         if (image.empty()) return {};
-        preprocessing::validateInputImage(image, 3);
+        checkImage(image);
         if (modelBatchSize_ > 1) return batchClassify({image})[0];
 
         // Preprocess
@@ -195,7 +195,7 @@ public:
     std::vector<ClassificationResult> batchClassify(const std::vector<cv::Mat>& images) {
         std::vector<ClassificationResult> results;
         if (images.empty()) return results;
-        preprocessing::validateInputImages(images, 3);
+        for (const auto& image : images) checkImage(image);
 
         const bool anyEmpty = std::any_of(images.begin(), images.end(),
                                           [](const cv::Mat& m) { return m.empty(); });
@@ -441,6 +441,11 @@ protected:
     ClassificationResult postprocess(const std::vector<Ort::Value>& outputTensors) {
         checkScores(outputTensors[0], 1);
         return postprocessScores(outputTensors[0].GetTensorData<float>());
+    }
+
+    /// @brief Reject unreadable images; BGRA is fine, preprocessing drops the alpha
+    static void checkImage(const cv::Mat& image) {
+        if (image.type() != CV_8UC4) preprocessing::validateInputImage(image, 3);
     }
 
     int numScores() const {
