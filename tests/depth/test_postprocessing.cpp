@@ -2,9 +2,10 @@
  * @file test_postprocessing.cpp
  * @brief Self-contained tests for depth postprocessing and visualization
  *
- * These need no model and no Python: they pin the letterbox crop geometry and
- * the depth colorizer, both of which are ports of Ultralytics behaviour
- * (ops.scale_masks and plotting.colorize_depth).
+ * These need no Python: they pin the align_corners resize and stretch
+ * preprocessing of depth estimation, the letterbox crop geometry
+ * (ops.scale_masks) and the depth colorizer (plotting.colorize_depth).
+ * SyntheticDepthTest uses the small models from make_synthetic_models.py.
  */
 
 #include <gtest/gtest.h>
@@ -29,6 +30,67 @@ cv::Mat rampMap(int rows, int cols) {
 }
 
 } // namespace
+
+// ----------------------------------------------------------------------------
+// resizeBilinearAlignCorners
+// ----------------------------------------------------------------------------
+
+namespace {
+
+cv::Mat alignCorners(const cv::Mat& src, int width, int height) {
+    cv::Mat out;
+    yolos::preprocessing::resizeBilinearAlignCorners(src, out, cv::Size(width, height));
+    return out;
+}
+
+void expectValues(const cv::Mat& got, const std::vector<float>& expected) {
+    ASSERT_EQ(expected.size(), got.total());
+    for (size_t i = 0; i < expected.size(); ++i) {
+        EXPECT_NEAR(expected[i], got.ptr<float>()[i], 1e-5) << "index " << i;
+    }
+}
+
+}  // namespace
+
+TEST(ResizeAlignCorners, MidpointsAreAveragesAndCornersAreKept) {
+    const cv::Mat src = (cv::Mat_<float>(2, 2) << 1, 3, 5, 11);
+    const cv::Mat out = alignCorners(src, 3, 3);
+    ASSERT_EQ(cv::Size(3, 3), out.size());
+    expectValues(out, {1, 2, 3,
+                       3, 5, 7,
+                       5, 8, 11});
+}
+
+TEST(ResizeAlignCorners, NonSquareUpscaleUsesEndToEndSteps) {
+    // Source step is (3-1)/(5-1) = 0.5 across and (2-1)/(4-1) = 1/3 down.
+    const cv::Mat src = (cv::Mat_<float>(2, 3) << 0, 6, 0,
+                                                  3, 9, 30);
+    expectValues(alignCorners(src, 5, 4), {0, 3, 6, 3, 0,
+                                           1, 4, 7, 8.5f, 10,
+                                           2, 5, 8, 14, 20,
+                                           3, 6, 9, 19.5f, 30});
+}
+
+TEST(ResizeAlignCorners, DownscaleSamplesBothEnds) {
+    // Step (4-1)/(3-1) = 1.5: samples at 0, 1.5, 3.
+    const cv::Mat src = (cv::Mat_<float>(1, 4) << 2, 4, 10, 20);
+    expectValues(alignCorners(src, 3, 1), {2, 7, 20});
+}
+
+TEST(ResizeAlignCorners, SizeOneDimensions) {
+    // One source sample is repeated; one destination sample takes the first
+    // (PyTorch uses scale 0 when the output size is 1).
+    expectValues(alignCorners((cv::Mat_<float>(1, 1) << 7), 3, 2), {7, 7, 7, 7, 7, 7});
+    expectValues(alignCorners((cv::Mat_<float>(2, 1) << 1, 5), 2, 3), {1, 1, 3, 3, 5, 5});
+    expectValues(alignCorners((cv::Mat_<float>(2, 2) << 4, 8, 6, 9), 1, 1), {4});
+}
+
+TEST(ResizeAlignCorners, IdenticalSizeReturnsIndependentCopy) {
+    const cv::Mat src = rampMap(8, 8);
+    cv::Mat out = alignCorners(src, 8, 8);
+    EXPECT_EQ(0.0, cv::norm(src, out, cv::NORM_INF));
+    EXPECT_NE(src.data, out.data);
+}
 
 // ============================================================================
 // cropLetterboxAndResize
@@ -321,8 +383,8 @@ TEST_F(SyntheticDepthTest, EstimateReturnsMetricDepthAtOriginalSize) {
 }
 
 TEST_F(SyntheticDepthTest, EstimatePassesMetresThroughUnscaled) {
-    // The synthetic model emits a 1..10 m ramp. Cropping vertical letterbox padding
-    // and rescaling must not change the value range, so a stray /255 or exp() shows up.
+    // The synthetic model emits a 1..10 m ramp. Resizing back to the image size
+    // must not change the value range, so a stray /255 or exp() shows up.
     yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_synthetic.onnx"), false);
 
     const cv::Mat image(480, 640, CV_8UC3, cv::Scalar(50, 100, 150));
@@ -349,40 +411,74 @@ TEST_F(SyntheticDepthTest, EstimateHandlesPortraitAndSquareImages) {
     yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_synthetic.onnx"), false);
 
     // The synthetic ramp runs 1..10 m across the width of the 320x320 model output.
-    // cropLetterboxAndResize derives gain/padding from the map's own dimensions, so a
-    // portrait image (horizontal letterbox padding) crops columns out of the ramp and
-    // must see a genuinely narrower range, not just "still inside [1, 10]" -- a crop
-    // window hardcoded to the full map width would also pass a loose [1,10] bound, so
-    // the portrait case pins concrete numbers computed from the actual crop geometry:
-    // gain = min(320/900, 320/300) = 0.3556, crop columns [106, 213) -> ramp values
-    // [1 + 9*106/319, 1 + 9*212/319] = [3.99, 6.98].
-    struct Case {
-        cv::Size size;
-        double expectLo;
-        double expectHi;
-        double tol;
-    };
-    const Case cases[] = {
-        {cv::Size(300, 900), 3.99, 6.98, 0.15},   // portrait: horizontal padding narrows the range
-        {cv::Size(500, 500), 1.0, 10.0, 0.05},    // square: no padding, full range
-        {cv::Size(1280, 720), 1.0, 10.0, 0.05},   // landscape: vertical padding, columns untouched
-    };
+    // The input is stretched, so there is no padding to crop: every aspect ratio
+    // keeps the full range, and align_corners=True keeps both end values exactly.
+    const cv::Size sizes[] = {cv::Size(300, 900), cv::Size(500, 500), cv::Size(1280, 720)};
 
-    for (const Case& c : cases) {
-        const cv::Mat image(c.size, CV_8UC3, cv::Scalar(50, 100, 150));
+    for (const cv::Size& size : sizes) {
+        const cv::Mat image(size, CV_8UC3, cv::Scalar(50, 100, 150));
         const cv::Mat depth = estimator.estimate(image);
 
-        ASSERT_FALSE(depth.empty()) << c.size.width << "x" << c.size.height;
-        EXPECT_EQ(c.size.height, depth.rows);
-        EXPECT_EQ(c.size.width, depth.cols);
+        ASSERT_FALSE(depth.empty()) << size.width << "x" << size.height;
+        EXPECT_EQ(size.height, depth.rows);
+        EXPECT_EQ(size.width, depth.cols);
 
         double lo = 0.0;
         double hi = 0.0;
         cv::minMaxLoc(depth, &lo, &hi);
-        EXPECT_NEAR(c.expectLo, lo, c.tol) << c.size.width << "x" << c.size.height;
-        EXPECT_NEAR(c.expectHi, hi, c.tol) << c.size.width << "x" << c.size.height;
-        EXPECT_LT(lo, hi) << c.size.width << "x" << c.size.height;
+        EXPECT_NEAR(1.0, lo, 1e-5) << size.width << "x" << size.height;
+        EXPECT_NEAR(10.0, hi, 1e-5) << size.width << "x" << size.height;
     }
+}
+
+TEST_F(SyntheticDepthTest, EstimateResizesOutputWithAlignedCorners) {
+    yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_synthetic.onnx"), false);
+
+    const cv::Mat image(480, 640, CV_8UC3, cv::Scalar(50, 100, 150));
+    const cv::Mat depth = estimator.estimate(image);
+
+    // A linear ramp stays linear from corner to corner; half-pixel resizing would
+    // instead flatten it at both ends.
+    for (int x : {0, 1, 2, 213, 320, 638, 639}) {
+        EXPECT_NEAR(1.0 + 9.0 * x / 639.0, depth.at<float>(240, x), 1e-5) << "x=" << x;
+    }
+}
+
+TEST_F(SyntheticDepthTest, EstimateStretchesNonSquareImageIntoStaticInput) {
+    yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_mean.onnx"), false);
+
+    // Pure red in BGR: the model's channel 0 (red, after BGR->RGB) is 1 everywhere
+    // only if no 114-grey padding reached the network.
+    for (const cv::Size& size : {cv::Size(900, 300), cv::Size(300, 900)}) {
+        const cv::Mat image(size, CV_8UC3, cv::Scalar(0, 0, 255));
+        const cv::Mat depth = estimator.estimate(image);
+
+        ASSERT_EQ(size, depth.size());
+        EXPECT_NEAR(1.0, depth.at<float>(0, 0), 1e-5) << size.width << "x" << size.height;
+    }
+}
+
+TEST_F(SyntheticDepthTest, EstimateStretchesNonSquareImageIntoDynamicInput) {
+    yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_mean_dynamic.onnx"), false);
+
+    const cv::Mat image(300, 900, CV_8UC3, cv::Scalar(0, 0, 255));
+    const cv::Mat depth = estimator.estimate(image);
+
+    ASSERT_EQ(image.size(), depth.size());
+    EXPECT_NEAR(1.0, depth.at<float>(0, 0), 1e-5);
+}
+
+TEST_F(SyntheticDepthTest, EstimateDoesNotModifyTheInputImage) {
+    yolos::depth::YOLODepthEstimator estimator(depthModelPath("depth_mean.onnx"), false);
+
+    // An image already at the model size is used without resizing; a following
+    // call with another size must not write through to it.
+    const cv::Mat exact(320, 320, CV_8UC3, cv::Scalar(10, 20, 30));
+    const cv::Mat before = exact.clone();
+    estimator.estimate(exact);
+    estimator.estimate(cv::Mat(100, 200, CV_8UC3, cv::Scalar(200, 200, 200)));
+
+    EXPECT_EQ(0.0, cv::norm(exact, before, cv::NORM_INF));
 }
 
 TEST_F(SyntheticDepthTest, EstimateOnEmptyImageReturnsEmpty) {
