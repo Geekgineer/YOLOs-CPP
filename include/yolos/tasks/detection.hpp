@@ -195,6 +195,17 @@ public:
 protected:
     YOLOVersion version_{YOLOVersion::Auto};
     bool agnosticNms_{false};
+
+    /// @brief Class-aware NMS, or class-agnostic (across all classes) if enabled
+    void applyNms(const std::vector<BoundingBox>& boxes, const std::vector<float>& confs,
+                  const std::vector<int>& classIds, float confThreshold, float iouThreshold,
+                  std::vector<int>& indices) const {
+        if (agnosticNms_) {
+            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
+        } else {
+            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        }
+    }
     std::vector<std::string> classNames_;
     std::vector<cv::Scalar> classColors_;
     
@@ -328,14 +339,8 @@ protected:
             }
         }
 
-        // Class-agnostic NMS merges overlapping boxes across all classes (for large vocabularies).
-        // Class-aware batched NMS uses per-class offsets to prevent cross-class suppression.
         std::vector<int> indices;
-        if (agnosticNms_) {
-            nms::NMSBoxes(boxes, confs, confThreshold, iouThreshold, indices);
-        } else {
-            nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
-        }
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -414,7 +419,7 @@ protected:
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {
@@ -528,7 +533,7 @@ protected:
         }
 
         std::vector<int> indices;
-        nms::NMSBoxesBatched(boxes, confs, classIds, confThreshold, iouThreshold, indices);
+        applyNms(boxes, confs, classIds, confThreshold, iouThreshold, indices);
 
         detections.reserve(indices.size());
         for (int idx : indices) {

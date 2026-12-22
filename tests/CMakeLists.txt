@@ -234,6 +234,9 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "7")
     add_executable(test_api_names_metadata
         ${api_path}/test_names_metadata.cpp)
     list(APPEND API_TEST_EXES test_api_names_metadata)
+    add_executable(test_api_agnostic_nms
+        ${api_path}/test_agnostic_nms.cpp)
+    list(APPEND API_TEST_EXES test_api_agnostic_nms)
 endif()
 
 # ============================================================================
