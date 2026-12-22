@@ -110,6 +110,9 @@ public:
                                       float iouThreshold = 0.45f) {
         // Optimized preprocessing with buffer reuse
         preprocessing::validateInputImage(image, inputChannels_);
+        if (modelBatchSize_ > 1 && !image.empty()) {
+            return batchSegment({image}, confThreshold, iouThreshold)[0];
+        }
         cv::Size actualSize;
         preprocessing::letterBoxToBlob(image, buffer_, inputChannels_, inputShape_, actualSize, isDynamicInputShape_);
 
@@ -141,6 +144,12 @@ public:
         std::vector<std::vector<Segmentation>> results;
         if (images.empty()) return results;
         preprocessing::validateInputImages(images, inputChannels_);
+
+        if (modelBatchSize_ > 1) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchSegmentPacked(chunk, confThreshold, iouThreshold);
+            });
+        }
 
         if (supportsBatchSize(images.size()) && allOutputsAreFloat()) {
             try {

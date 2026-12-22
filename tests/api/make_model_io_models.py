@@ -13,6 +13,8 @@ from make_synthetic_models import (
     _save,
     _scaled_constant,
     detection_constant,
+    obb_constant,
+    pose_constant,
 )
 
 import numpy as np
@@ -32,8 +34,8 @@ def write_models(out_dir):
             [_output("output0", batch, dims)],
         )
 
-    def typed(name, consts, fp16=False):
-        """One dynamic-batch model, one output per constant, optionally FP16."""
+    def typed(name, consts, fp16=False, batch=None):
+        """One model (dynamic batch unless given), one output per constant."""
         size = 224 if name.startswith("io_cls") else 640
         nodes, inits, outputs = [], [], []
         for i, const in enumerate(consts):
@@ -46,9 +48,9 @@ def write_models(out_dir):
             if fp16:
                 nodes.append(helper.make_node("Cast", [raw], [out], to=TensorProto.FLOAT16))
             elem = TensorProto.FLOAT16 if fp16 else TensorProto.FLOAT
-            outputs.append(helper.make_tensor_value_info(out, elem, ["batch"] + dims))
+            outputs.append(helper.make_tensor_value_info(out, elem, ["batch" if batch is None else batch] + dims))
         _save(os.path.join(out_dir, name), nodes, inits,
-              [_image_input(None, size)], outputs)
+              [_image_input(batch, size)], outputs)
 
     def zeros(*dims):
         return np.zeros((1,) + dims, dtype=np.float32)
@@ -82,6 +84,21 @@ def write_models(out_dir):
 
     model("io_det_gray.onnx", detection_constant(6, 100), channels=1)
     model("io_depth.onnx", np.ones((1, 1, 64, 64), dtype=np.float32), size=64)
+
+    # Fixed batch of 3, each with a dynamic-batch twin to compare results against.
+    seg_det = np.concatenate(
+        [detection_constant(6, 100), np.full((1, 32, 100), 0.1, dtype=np.float32)], axis=1)
+    seg_protos = np.linspace(-2.0, 2.0, 32 * 160 * 160, dtype=np.float32).reshape(1, 32, 160, 160)
+    for task, consts in [
+        ("det", [detection_constant(6, 100)]),
+        ("seg", [seg_det, seg_protos]),
+        ("pose", [pose_constant(100)]),
+        ("obb", [obb_constant(15, 100)]),
+        ("cls", [np.linspace(0.5, 9.5, 10, dtype=np.float32).reshape(1, 10)]),
+    ]:
+        typed(f"io_{task}_dyn.onnx", consts)
+        typed(f"io_{task}_b3.onnx", consts, batch=3)
+    typed("io_det_b3_fp16.onnx", [detection_constant(6, 100)], fp16=True, batch=3)
 
 
 if __name__ == "__main__":

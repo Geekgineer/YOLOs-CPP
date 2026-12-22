@@ -10,7 +10,9 @@
 // ============================================================================
 
 #include <opencv2/opencv.hpp>
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <vector>
 #include <string>
 #include <stdexcept>
@@ -417,6 +419,33 @@ inline void letterBoxToBatchBlob(const std::vector<cv::Mat>& images,
     for (size_t i = 0; i < images.size(); ++i) {
         letterBoxToBlobPtr(images[i], blob.data() + i * sliceSize, targetChannels, targetSize, padColor);
     }
+}
+
+/// @brief Run a fixed-batch model over any number of images
+///
+/// The images are split into chunks of batchSize. A short last chunk is padded
+/// by repeating its last image, and the results for the padding are discarded.
+///
+/// @param runBatch Callable taking exactly batchSize images, returning one result each
+/// @return One result per input image, in input order
+template <typename RunBatch>
+auto runInFixedBatches(const std::vector<cv::Mat>& images, size_t batchSize, RunBatch&& runBatch)
+    -> decltype(runBatch(images)) {
+
+    decltype(runBatch(images)) results;
+    results.reserve(images.size());
+
+    std::vector<cv::Mat> chunk;
+    for (size_t start = 0; start < images.size(); start += batchSize) {
+        const size_t count = std::min(batchSize, images.size() - start);
+        chunk.assign(images.begin() + start, images.begin() + start + count);
+        const cv::Mat last = chunk.back();
+        chunk.resize(batchSize, last);  // copies headers, not pixels
+
+        auto chunkResults = runBatch(chunk);
+        std::move(chunkResults.begin(), chunkResults.begin() + count, std::back_inserter(results));
+    }
+    return results;
 }
 
 /// @brief Fast letterbox with buffer reuse

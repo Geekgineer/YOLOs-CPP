@@ -161,6 +161,7 @@ public:
     ClassificationResult classify(const cv::Mat& image) {
         if (image.empty()) return {};
         preprocessing::validateInputImage(image, 3);
+        if (modelBatchSize_ > 1) return batchClassify({image})[0];
 
         // Preprocess
         std::vector<int64_t> inputTensorShape;
@@ -198,6 +199,12 @@ public:
 
         const bool anyEmpty = std::any_of(images.begin(), images.end(),
                                           [](const cv::Mat& m) { return m.empty(); });
+        if (modelBatchSize_ > 1 && !anyEmpty) {
+            return preprocessing::runInFixedBatches(images, modelBatchSize_, [&](const auto& chunk) {
+                return batchClassifyPacked(chunk);
+            });
+        }
+
         const bool canBatch = !anyEmpty &&
                               (isDynamicBatchSize_ || modelBatchSize_ == static_cast<int>(images.size()));
 
