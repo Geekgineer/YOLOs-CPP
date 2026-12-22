@@ -13,7 +13,7 @@
 // 3- Khaled Gabr, https://www.linkedin.com/in/khalidgabr/
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <vector>
 #include <string>

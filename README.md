@@ -211,6 +211,7 @@ Open-vocabulary [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-se
 ### Object Detection
 
 ```cpp
+#include <opencv2/imgcodecs.hpp>  // cv::imread
 #include "yolos/yolos.hpp"
 
 // Initialize

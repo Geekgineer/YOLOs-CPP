@@ -11,7 +11,8 @@
 // 2- Mohamed Samir, www.linkedin.com/in/mohamed-samir-7a730b237/
 // ============================================================================
 
-#include <opencv2/opencv.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
 #include <vector>
 #include <string>
 #include <memory>
