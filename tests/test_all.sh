@@ -50,6 +50,7 @@ run_test "OBB" "$SCRIPT_DIR/test_obb.sh"
 run_test "YOLOE" "$SCRIPT_DIR/test_yoloe.sh"
 run_test "API (batch + in-memory)" "$SCRIPT_DIR/test_api.sh"
 run_test "Depth" "$SCRIPT_DIR/test_depth.sh"
+run_test "Semantic" "$SCRIPT_DIR/test_semantic.sh"
 run_test "NMS" "$SCRIPT_DIR/test_nms.sh"
 
 # ============================================================================

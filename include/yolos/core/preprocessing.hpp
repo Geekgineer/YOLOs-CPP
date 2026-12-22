@@ -749,10 +749,10 @@ inline void resizeAntialiasBilinear(const cv::Mat& src, cv::Mat& dst, const cv::
 // ============================================================================
 
 /// @brief Crop letterbox padding from a dense map and rescale to the original size
-/// @param map Dense single-channel map in letterbox space (CV_32FC1)
+/// @param map Dense single-channel map in letterbox space (CV_32FC1, CV_8UC1, or CV_32SC1)
 /// @param out Result, sized to @p originalSize; always a fresh buffer, never a view
 /// @param originalSize Target size (the un-letterboxed image)
-/// @param interpolation Resize interpolation (INTER_LINEAR matches Ultralytics)
+/// @param interpolation Resize interpolation (INTER_LINEAR for continuous maps, INTER_NEAREST for discrete class maps)
 /// @note Port of ultralytics.utils.ops.scale_masks(). Gain and padding are derived
 ///       from @p map's own dimensions rather than from the letterbox size, so this
 ///       stays correct for maps emitted at reduced resolution.
@@ -763,7 +763,8 @@ inline void cropLetterboxAndResize(const cv::Mat& map,
                                    cv::Mat& out,
                                    const cv::Size& originalSize,
                                    int interpolation = cv::INTER_LINEAR) {
-    CV_Assert(!map.empty() && map.type() == CV_32FC1);
+    CV_Assert(!map.empty() && (map.type() == CV_32FC1 || map.type() == CV_8UC1 || map.type() == CV_32SC1));
+    CV_Assert(map.type() != CV_32SC1 || interpolation == cv::INTER_NEAREST);
     CV_Assert(originalSize.width > 0 && originalSize.height > 0);
 
     const int mapH = map.rows;

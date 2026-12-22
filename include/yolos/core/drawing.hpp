@@ -11,6 +11,7 @@
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <random>
@@ -468,6 +469,147 @@ inline void drawDepthMap(cv::Mat& image,
     }
 
     cv::addWeighted(image, 1.0 - alpha, heat, alpha, 0.0, image);
+}
+
+// ============================================================================
+// Semantic Segmentation Visualization
+// ============================================================================
+
+namespace detail {
+
+/// @brief Deterministic fallback 256-entry BGR palette for semantic class IDs
+inline const std::vector<cv::Scalar>& defaultSemanticPalette() {
+    static const std::vector<cv::Scalar> palette = []() {
+        std::vector<std::string> names;
+        names.reserve(256);
+        for (int i = 0; i < 256; ++i) {
+            names.push_back("class_" + std::to_string(i));
+        }
+        return generateColors(names);
+    }();
+    return palette;
+}
+
+inline cv::Vec3b scalarToBgr(const cv::Scalar& s) {
+    return cv::Vec3b(
+        static_cast<uchar>(std::min(255.0, std::max(0.0, s[0]))),
+        static_cast<uchar>(std::min(255.0, std::max(0.0, s[1]))),
+        static_cast<uchar>(std::min(255.0, std::max(0.0, s[2])))
+    );
+}
+
+template <typename T>
+inline void blendSemanticMaskImpl(cv::Mat& image,
+                                  const cv::Mat& classMap,
+                                  const cv::Mat& colored,
+                                  float alpha,
+                                  int ignoreIndex) {
+    const float invAlpha = 1.0f - alpha;
+    const int rows = image.rows;
+    const int cols = image.cols;
+    for (int y = 0; y < rows; ++y) {
+        cv::Vec3b* imgRow = image.ptr<cv::Vec3b>(y);
+        const cv::Vec3b* colRow = colored.ptr<cv::Vec3b>(y);
+        const T* mapRow = classMap.ptr<T>(y);
+        for (int x = 0; x < cols; ++x) {
+            const int cid = static_cast<int>(mapRow[x]);
+            if (cid < 0 || cid == ignoreIndex) {
+                continue;
+            }
+            const cv::Vec3b& src = imgRow[x];
+            const cv::Vec3b& ov = colRow[x];
+            imgRow[x] = cv::Vec3b(
+                cv::saturate_cast<uchar>(invAlpha * src[0] + alpha * ov[0]),
+                cv::saturate_cast<uchar>(invAlpha * src[1] + alpha * ov[1]),
+                cv::saturate_cast<uchar>(invAlpha * src[2] + alpha * ov[2])
+            );
+        }
+    }
+}
+
+} // namespace detail
+
+/// @brief Colorize a semantic class-ID map into a BGR image
+/// @param classMap Per-pixel class IDs (CV_8UC1 or CV_32SC1)
+/// @param colors BGR palette indexed by class ID (wraps modulo size; empty uses a 256-color default)
+/// @param ignoreIndex Class ID rendered as black (0, 0, 0); negative disables (default -1; e.g., pass 255 for void)
+/// @return BGR CV_8UC3 image at @p classMap's size, or empty cv::Mat if @p classMap is empty
+inline cv::Mat colorizeSemanticMask(const cv::Mat& classMap,
+                                    const std::vector<cv::Scalar>& colors = {},
+                                    int ignoreIndex = -1) {
+    if (classMap.empty()) {
+        return cv::Mat();
+    }
+    CV_Assert(classMap.type() == CV_8UC1 || classMap.type() == CV_32SC1);
+
+    const std::vector<cv::Scalar>& palette = colors.empty() ? detail::defaultSemanticPalette() : colors;
+    const size_t paletteSize = palette.size();
+    std::vector<cv::Vec3b> bgrLut(paletteSize);
+    for (size_t i = 0; i < paletteSize; ++i) {
+        bgrLut[i] = detail::scalarToBgr(palette[i]);
+    }
+
+    const int rows = classMap.rows;
+    const int cols = classMap.cols;
+    cv::Mat colored(rows, cols, CV_8UC3);
+
+    if (classMap.type() == CV_8UC1) {
+        for (int y = 0; y < rows; ++y) {
+            const uchar* srcRow = classMap.ptr<uchar>(y);
+            cv::Vec3b* dstRow = colored.ptr<cv::Vec3b>(y);
+            for (int x = 0; x < cols; ++x) {
+                const int cid = static_cast<int>(srcRow[x]);
+                dstRow[x] = (cid == ignoreIndex)
+                    ? cv::Vec3b(0, 0, 0)
+                    : bgrLut[static_cast<size_t>(cid) % paletteSize];
+            }
+        }
+    } else {
+        for (int y = 0; y < rows; ++y) {
+            const int32_t* srcRow = classMap.ptr<int32_t>(y);
+            cv::Vec3b* dstRow = colored.ptr<cv::Vec3b>(y);
+            for (int x = 0; x < cols; ++x) {
+                const int cid = static_cast<int>(srcRow[x]);
+                dstRow[x] = (cid < 0 || cid == ignoreIndex)
+                    ? cv::Vec3b(0, 0, 0)
+                    : bgrLut[static_cast<size_t>(cid) % paletteSize];
+            }
+        }
+    }
+
+    return colored;
+}
+
+/// @brief Blend a semantic segmentation class map over an image in place
+/// @param image Image to draw on, modified in place (CV_8UC3)
+/// @param classMap Per-pixel class IDs (CV_8UC1 or CV_32SC1); resized with INTER_NEAREST if sizes differ
+/// @param colors BGR palette indexed by class ID (empty uses a 256-color default)
+/// @param alpha Blend factor for valid pixels in [0, 1]
+/// @param ignoreIndex Class ID left completely unblended; negative disables (default -1; e.g., pass 255 for void)
+inline void drawSemanticMask(cv::Mat& image,
+                             const cv::Mat& classMap,
+                             const std::vector<cv::Scalar>& colors = {},
+                             float alpha = 0.5f,
+                             int ignoreIndex = -1) {
+    if (image.empty() || classMap.empty()) {
+        return;
+    }
+    CV_Assert(image.type() == CV_8UC3);
+    CV_Assert(classMap.type() == CV_8UC1 || classMap.type() == CV_32SC1);
+
+    cv::Mat resizedMap = classMap;
+    if (classMap.size() != image.size()) {
+        cv::resize(classMap, resizedMap, image.size(), 0, 0, cv::INTER_NEAREST);
+    }
+
+    const cv::Mat colored = colorizeSemanticMask(resizedMap, colors, ignoreIndex);
+    const float clampedAlpha = std::min(1.0f, std::max(0.0f, alpha));
+
+    if (resizedMap.type() == CV_8UC1) {
+        detail::blendSemanticMaskImpl<uchar>(image, resizedMap, colored, clampedAlpha, ignoreIndex);
+    } else {
+        detail::blendSemanticMaskImpl<int32_t>(image, resizedMap, colored, clampedAlpha, ignoreIndex);
+    }
 }
 
 } // namespace drawing

@@ -19,16 +19,17 @@ Ultralytics reference run.
 | YOLOE | 8 | — | 8 | yoloe-26n-seg (open-vocab, export + ONNX parity) | ✅ Pass |
 | API (batch, in-memory, model checks) | — | 79 | 79 | synthetic ONNX (no weights needed) | ✅ Pass |
 | Depth | 7 | 34 (postprocessing + synthetic) | 41 | yolo26n-depth (metric depth, dense-map parity) | ✅ Pass |
+| Semantic | 6 | 17 (postprocessing + synthetic) | 23 | yolo26n-sem (dense class-map parity) | ✅ Pass |
 | NMS | — | 16 | 16 | none (no models or ONNX Runtime) | ✅ Pass |
-| **Total** | **50** | **139** | **189** | | **100%** |
+| **Total** | **56** | **156** | **212** | | **100%** |
 
 Counts are gtest cases, read off `--gtest_list_tests` of the built binaries.
 
-Detection, classification and depth compile their self-contained tests into the same
+Detection, classification, depth and semantic compile their self-contained tests into the same
 `compare_*` binary as their parity tests, so both halves run in one job. The API
 suite has its own binaries, all named `test_api_*`, with no parity half.
 
-Of the 139 self-contained tests, 57 need nothing but the compiler and can be run
+Of the 156 self-contained tests, 65 need nothing but the compiler and can be run
 directly after a build:
 
 ```bash
@@ -36,15 +37,16 @@ cd build
 ./compare_detection_results     --gtest_filter='LetterboxConsistency.*'   #  3
 ./compare_classification_results --gtest_filter='AntialiasResize.*'        #  7
 ./compare_depth_results --gtest_filter='ResizeAlignCorners.*:CropLetterboxAndResize.*:ColorizeDepth.*:DrawDepthMap.*'  # 22
+./compare_semantic_results --gtest_filter='SemanticCropLetterboxAndResize.*:SemanticDrawing.*'    #  8
 ./test_api_batch_and_memory     --gtest_filter='PreprocessingAliasing.*'     #  2
 ./test_api_names_metadata                                                  #  6
 ./test_api_class_labels         --gtest_filter='ClassLabels.FallsBackToClassId'  #  1
 ./test_nms                                                                 # 16
 ```
 
-The remaining 82 — the other 70 API tests and the 12 `SyntheticDepthTest` cases — need
-Python to generate their synthetic ONNX models first (the `make_*.py`
-scripts in `tests/api` and `tests/depth`),
+The remaining 91 — the other 70 API tests, 12 `SyntheticDepthTest` cases, and 9
+`SyntheticSemanticTest` cases — need Python to generate their synthetic ONNX models
+first (the `make_*.py` scripts in `tests/api`, `tests/depth`, and `tests/semantic`),
 but never run Ultralytics inference.
 
 ## Requirements
@@ -69,6 +71,7 @@ but never run Ultralytics inference.
 ./test_yoloe.sh
 ./test_api.sh
 ./test_depth.sh
+./test_semantic.sh
 
 # Build only the YOLOE parity suite (after Python reference exists under yoloe/results/)
 ./build_test.sh 6
@@ -180,7 +183,7 @@ The test scripts are designed for CI/CD pipelines:
 - Exports models with compatible opset (12)
 - Returns proper exit codes (0 = pass, non-zero = fail)
 
-**GitHub Actions** (`.github/workflows/main.yml`) runs each task in parallel: `detection`, `segmentation`, `pose`, `obb`, `classification`, **`yoloe`** (`tests/test_yoloe.sh`), **`api`** (`tests/test_api.sh`), and **`depth`** (`tests/test_depth.sh`). Artifacts upload `tests/<task>/results/` per matrix job, excluding depth's raw `.bin` maps.
+**GitHub Actions** (`.github/workflows/main.yml`) runs each task in parallel: `detection`, `segmentation`, `pose`, `obb`, `classification`, **`yoloe`** (`tests/test_yoloe.sh`), **`api`** (`tests/test_api.sh`), **`depth`** (`tests/test_depth.sh`), and **`semantic`** (`tests/test_semantic.sh`). Artifacts upload `tests/<task>/results/` per matrix job, excluding raw `.bin` maps.
 
 ```yaml
 # Example: run full suite locally (same tasks as CI matrix combined)

@@ -23,6 +23,7 @@ add_compile_definitions("BASE_PATH_OBB=${CMAKE_SOURCE_DIR}/obb/")
 add_compile_definitions("BASE_PATH_YOLOE=${CMAKE_SOURCE_DIR}/yoloe/")
 add_compile_definitions("BASE_PATH_API=${CMAKE_SOURCE_DIR}/api/")
 add_compile_definitions("BASE_PATH_DEPTH=${CMAKE_SOURCE_DIR}/depth/")
+add_compile_definitions("BASE_PATH_SEMANTIC=${CMAKE_SOURCE_DIR}/semantic/")
 
 message(STATUS "Test Base Path: ${CMAKE_SOURCE_DIR}")
 
@@ -120,7 +121,7 @@ endif()
 # ============================================================================
 # Test Task Selection
 # ============================================================================
-option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 10=nms" STRING)
+option(testTask "Specify test task: 0=detection, 1=classification, 2=segmentation, 3=pose, 4=obb, 5=all, 6=yoloe, 7=api, 8=depth, 9=semantic, 10=nms" STRING)
 message(STATUS "Selected test task: ${testTask}")
 
 set(detection_path "${CMAKE_SOURCE_DIR}/detection")
@@ -131,6 +132,7 @@ set(obb_path "${CMAKE_SOURCE_DIR}/obb")
 set(yoloe_path "${CMAKE_SOURCE_DIR}/yoloe")
 set(api_path "${CMAKE_SOURCE_DIR}/api")
 set(depth_path "${CMAKE_SOURCE_DIR}/depth")
+set(semantic_path "${CMAKE_SOURCE_DIR}/semantic")
 
 set(INFERENCE_EXES)
 set(TEST_EXES)
@@ -272,6 +274,21 @@ if(testTask STREQUAL "5" OR testTask STREQUAL "8")
 endif()
 
 # ============================================================================
+# Semantic Segmentation Tests
+# ============================================================================
+set(SEMANTIC_TEST_EXES)
+if(testTask STREQUAL "5" OR testTask STREQUAL "9")
+    add_executable(inference_semantic_cpp
+        ${semantic_path}/inference_semantic_cpp.cpp)
+    add_executable(compare_semantic_results
+        ${semantic_path}/test_postprocessing.cpp
+        ${semantic_path}/compare_results.cpp)
+
+    list(APPEND INFERENCE_EXES inference_semantic_cpp)
+    list(APPEND SEMANTIC_TEST_EXES compare_semantic_results)
+endif()
+
+# ============================================================================
 # Configure Inference Executables
 # ============================================================================
 foreach(target ${INFERENCE_EXES})
@@ -364,10 +381,10 @@ foreach(target ${NMS_TEST_EXES})
 endforeach()
 
 # ============================================================================
-# Configure Depth Test Executables (need ONNX Runtime for the estimator tests)
+# Configure Depth and Semantic Test Executables (need ONNX Runtime)
 # ============================================================================
-foreach(target ${DEPTH_TEST_EXES})
-    message(STATUS "Adding depth test target: ${target}")
+foreach(target ${DEPTH_TEST_EXES} ${SEMANTIC_TEST_EXES})
+    message(STATUS "Adding dense-map test target: ${target}")
 
     target_include_directories(${target} PRIVATE
         "${CMAKE_SOURCE_DIR}/../include"
@@ -408,4 +425,5 @@ message(STATUS "  Test executables: ${TEST_EXES}")
 message(STATUS "  API test executables: ${API_TEST_EXES}")
 message(STATUS "  NMS test executables: ${NMS_TEST_EXES}")
 message(STATUS "  Depth test executables: ${DEPTH_TEST_EXES}")
+message(STATUS "  Semantic test executables: ${SEMANTIC_TEST_EXES}")
 message(STATUS "")

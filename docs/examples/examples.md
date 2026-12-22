@@ -23,6 +23,7 @@ detector.drawDetections(frame, detections);
 |-----------|---------|
 | `yolos::det::` | Object detection |
 | `yolos::seg::` | Instance segmentation |
+| `yolos::sem::` | Semantic segmentation |
 | `yolos::pose::` | Pose estimation |
 | `yolos::obb::` | Oriented bounding boxes |
 | `yolos::cls::` | Image classification |
@@ -59,6 +60,19 @@ yolos::seg::YOLOSegDetector detector(
 
 auto segments = detector.segment(image, 0.25f, 0.45f);
 detector.drawSegmentations(image, segments, 0.5f);  // 50% opacity
+```
+
+## Semantic Segmentation
+
+```cpp
+yolos::sem::YOLOSemanticSegmenter segmenter(
+    "models/yolo26n-sem.onnx",
+    "",   // empty = use ONNX metadata class names if present
+    true
+);
+
+cv::Mat classMap = segmenter.segment(image);  // CV_8UC1 or CV_32SC1
+segmenter.drawSemantic(image, classMap, 0.5f);
 ```
 
 ## Pose Estimation
