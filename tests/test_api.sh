@@ -54,5 +54,6 @@ cd build
 ./test_api_names_metadata
 ./test_api_agnostic_nms
 ./test_api_model_io
+./test_api_device_options
 
 print_success "API tests completed!"

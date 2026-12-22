@@ -27,6 +27,7 @@
 #include "yolos/core/preprocessing.hpp"
 #include "yolos/core/nms.hpp"
 #include "yolos/core/drawing.hpp"
+#include "yolos/core/device.hpp"
 #include "yolos/core/session_base.hpp"
 
 // Task-specific implementations

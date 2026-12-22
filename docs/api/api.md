@@ -614,6 +614,44 @@ size_t      getNumOutputNodes()   const noexcept;
 
 ---
 
+## Device Selection
+
+Every constructor and `create*()` factory takes a `yolos::DeviceOptions`. It converts
+from `bool`, so passing `true` (CUDA) or `false` (CPU, the default) works as before.
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `useGPU` | `false` | Run with CUDA |
+| `useTensorRT` | `false` | Run with TensorRT; implies `useGPU` |
+| `fp16` | `false` | TensorRT only: compute in half precision |
+| `cachePath` | empty | TensorRT only: folder for built engines; empty turns the cache off |
+
+```cpp
+yolos::DeviceOptions device;
+device.useTensorRT = true;
+device.fp16 = true;
+device.cachePath = "/tmp/trt_cache";
+
+yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names", device);
+```
+
+Notes:
+
+- The settings belong to one model, so models in the same process can differ.
+- TensorRT needs an ONNX Runtime build that includes it. If it is missing or cannot
+  load the model, a warning is printed and CUDA is tried, then the CPU.
+- The log line `[INFO] Inference device: GPU (TensorRT)` confirms what is in use
+  (`[INFO] Classification using GPU (TensorRT)` for classifiers).
+  `getDevice()` returns `"gpu"` for both TensorRT and CUDA.
+- TensorRT builds an engine for the model, which can take minutes. With `cachePath` set,
+  later starts load the built engine. The parent of that folder must already exist.
+- Empty the cache folder after changing the model, ONNX Runtime, TensorRT or the GPU.
+- Prefer models exported with a fixed input size. With a dynamic size the engine is built
+  during inference and may be rebuilt when the size changes; an error there is thrown to
+  the caller, without the fallback above.
+
+---
+
 ## In-Memory Model Loading
 
 Every task class has a constructor that takes the serialized ONNX bytes instead of a

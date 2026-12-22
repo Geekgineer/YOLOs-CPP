@@ -21,6 +21,7 @@ This guide covers system requirements, build options, and troubleshooting for YO
 | **NVIDIA GPU** | Compute Capability 5.0+ |
 | **CUDA Toolkit** | 11.0 or higher |
 | **cuDNN** | 8.0+ (recommended) |
+| **TensorRT** | Optional; see [Device Selection](../api/api.md#device-selection) |
 
 ## Quick Install
 
