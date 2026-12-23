@@ -15,6 +15,10 @@
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
+#if CV_VERSION_MAJOR >= 5
+// OpenCV 5 moved contourArea and rotatedRectangleIntersection here
+#include <opencv2/geometry.hpp>
+#endif
 
 #include "yolos/core/types.hpp"
 

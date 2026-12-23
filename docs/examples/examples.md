@@ -1,3 +1,8 @@
+---
+title: C++ examples for every YOLO task
+description: "C++ code for YOLO detection, instance and semantic segmentation, pose, oriented boxes, classification, depth and YOLOE."
+---
+
 # Usage Guide
 
 Complete API reference and code examples for YOLOs-CPP.
@@ -27,6 +32,8 @@ detector.drawDetections(frame, detections);
 | `yolos::pose::` | Pose estimation |
 | `yolos::obb::` | Oriented bounding boxes |
 | `yolos::cls::` | Image classification |
+| `yolos::depth::` | Depth estimation |
+| `yolos::yoloe::` | Open-vocabulary detection and segmentation |
 
 ## Object Detection
 
@@ -42,8 +49,9 @@ yolos::det::YOLODetector detector(
 cv::Mat image = cv::imread("image.jpg");
 auto detections = detector.detect(image, 0.25f, 0.45f);
 
+const auto& classNames = detector.getClassNames();
 for (const auto& det : detections) {
-    std::cout << det.className << ": " << det.confidence << std::endl;
+    std::cout << classNames[det.classId] << ": " << det.conf << std::endl;
 }
 
 detector.drawDetections(image, detections);
@@ -98,7 +106,7 @@ yolos::obb::YOLOOBBDetector detector(
 );
 
 auto boxes = detector.detect(image, 0.25f, 0.45f);
-detector.drawOBBs(image, boxes);
+detector.drawDetections(image, boxes);
 ```
 
 ## Image Classification

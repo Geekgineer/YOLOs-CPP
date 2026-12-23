@@ -3,10 +3,10 @@
 </p>
 
 <h1 align="center">YOLOs-CPP</h1>
-<h3 align="center">Production-Ready YOLO Inference Engine for C++</h3>
+<h3 align="center">Run YOLO models in C++ with one simple API</h3>
 
 <p align="center">
-  <em>One C++ API for YOLOv5 through YOLO26: detection, segmentation, pose, OBB, classification and depth, on CPU or NVIDIA GPU</em>
+  <em>YOLOv5 through YOLO26 and YOLOE: detection, segmentation, pose, OBB, classification and depth, on CPU or NVIDIA GPU</em>
 </p>
 
 <p align="center">
@@ -19,71 +19,28 @@
 
 <p align="center">
   <a href="#-quick-start">Quick Start</a> · 
-  <a href="#-features">Features</a> · 
-  <a href="#supported-models">Models</a> · 
-  <a href="#-api-reference">API</a> · 
+  <a href="#-supported-models">Models</a> · 
+  <a href="#-usage">Usage</a> · 
   <a href="#-benchmarks">Benchmarks</a> · 
-  <a href="docs/guides/getting-started.md">Docs</a>
+  <a href="#-documentation">Docs</a>
 </p>
 
 ---
 
-## 📰 Latest News
-
-* **[2026.08.23]** Released [ros2_yolos_trt](https://github.com/Geekgineer/ros2_yolos_trt), a ROS 2 TensorRT inference package achieving **sub-2 ms inference latency**.
-* **[2026.08.02]** Released **v1.1.0** with depth estimation, batch inference, in-memory model loading, and Ultralytics parity improvements. See the [release notes](https://github.com/Geekgineer/YOLOs-CPP/releases/tag/v1.1.0).
-* **[2026.08.02]** Added monocular metric depth estimation for YOLO26 via `yolos::depth::YOLODepthEstimator` and the `image_depth_inference` example.
-* **[2026.08.02]** Added batch inference with `batchDetect`, `batchSegment`, and `batchClassify`, plus in-memory model loading across all supported tasks.
-* **[2026.04.11]** Added [YOLOE](https://arxiv.org/abs/2503.07465) open-vocabulary detection and segmentation in C++. See the [Model Guide](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) and the `image_yoloe_seg` / `video_yoloe_seg` examples.
-* **[2026.01.22]** Released [YOLOs-CPP-TensorRT](https://github.com/Geekgineer/YOLOs-CPP-TensorRT), achieving **530+ FPS** on NVIDIA GPUs and Jetson platforms.
-* **[2026.01.22]** Released [motcpp](https://github.com/Geekgineer/motcpp), a C++ implementation of popular multi-object tracking (MOT) algorithms.
-* **[2026.01.22]** Released the [ros2_yolos_cpp](https://github.com/Geekgineer/ros2_yolos_cpp) ROS 2 integration package.
-* **[2026.01.18]** Released production-ready **v1.0.0**. [Watch the demo](https://www.youtube.com/watch?v=Ax5vaYJ-mVQ).
-* **[2025.05.15]** Added image classification support.
-* **[2025.04.04]** Released [Depths-CPP](https://github.com/Geekgineer/Depths-CPP), a new project for real-time metric depth estimation.
-* **[2025.03.16]** Added pose estimation support.
-* **[2025.02.19]** Added YOLOv12 object detection support.
-* **[2025.02.11]** Added oriented bounding box (OBB) support.
-* **[2025.01.29]** Added YOLOv9 object detection support.
-* **[2025.01.26]** Added YOLOv9 segmentation support.
-* **[2025.01.26]** Added segmentation support for YOLOv8 and YOLO11, including quantized models.
-* **[2024.10.23]** Released **v0.0.1**, the initial YOLOs-CPP release with object detection support.
-
----
-
-## Why YOLOs-CPP?
-
-**YOLOs-CPP** is a production-grade inference engine that brings the entire YOLO ecosystem to C++. Unlike scattered implementations, YOLOs-CPP provides a **unified, consistent API** across all YOLO versions and tasks.
+YOLOs-CPP is a header-only C++17 library that runs YOLO models exported to ONNX. It needs only OpenCV and ONNX Runtime, with no Python at inference time.
 
 ```cpp
 #include "yolos/yolos.hpp"
 
-// One API for all YOLO versions and tasks
-auto detector = yolos::det::YOLODetector("yolo11n.onnx", "coco.names");
+yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names");
 auto detections = detector.detect(frame);
+detector.drawDetections(frame, detections);
 ```
 
-### The Problem
-
-- **Fragmented ecosystem**: Each YOLO version has different C++ implementations
-- **Inconsistent APIs**: Different interfaces for detection, segmentation, pose
-- **Production gaps**: Most implementations lack proper error handling, testing, and optimization
-
-### The Solution
-
-YOLOs-CPP unifies everything under one roof:
-
-| What You Get | Description |
-|--------------|-------------|
-| **Unified API** | Same interface for YOLOv5 through YOLO26 |
-| **All Tasks** | Detection, Segmentation, Semantic Segmentation, Pose, OBB, Classification, Depth, [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) open-vocabulary |
-| **Battle-Tested** | 56 Ultralytics-parity tests + 156 self-contained tests, CI/CD pipeline |
-| **Optimized** | Zero-copy preprocessing, batched NMS, GPU acceleration |
-| **Batch Inference** | `batchDetect` / `batchSegment` / `batchClassify` in one ONNX call, [with fallback](docs/api/api.md#batch-inference) |
-| **Flexible Loading** | Models from a file path or [straight from memory](docs/api/api.md#in-memory-model-loading) (encrypted stores, network streams, embedded resources) |
-| **Cross-Platform** | Linux, Windows, macOS, Docker |
-
----
+- **One API for every version.** The model format is detected for you, so changing models means changing a file name.
+- **Eight tasks.** Detection, instance and semantic segmentation, pose, oriented boxes, classification, metric depth, and open-vocabulary YOLOE.
+- **Checked against Ultralytics.** Parity tests in CI compare the C++ results with Ultralytics Python, [within set tolerances](tests/README.md#tolerance-settings).
+- **Ready for real applications.** [Batch inference](#batch-inference), [loading models from memory](#load-a-model-from-memory), dynamic input sizes and grayscale models.
 
 ## 🎬 Demo
 
@@ -112,51 +69,92 @@ YOLOs-CPP unifies everything under one roof:
 
 ---
 
+## 📰 Latest News
+
+* **[2026.12.23]** Released [**v1.2.0**](https://github.com/Geekgineer/YOLOs-CPP/releases/tag/v1.2.0) with semantic segmentation for YOLO26, a `yolos::yolos` CMake target, and accuracy fixes for depth, YOLOv7 and NMS.
+* **[2026.08.23]** Released [ros2_yolos_trt](https://github.com/Geekgineer/ros2_yolos_trt), YOLO for ROS 2 on NVIDIA TensorRT.
+* **[2026.08.02]** Released [**v1.1.0**](https://github.com/Geekgineer/YOLOs-CPP/releases/tag/v1.1.0) with depth estimation, batch inference and loading models from memory.
+* **[2026.04.11]** Added [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection--segmentation) open-vocabulary detection and segmentation.
+* **[2026.01.22]** Released [YOLOs-CPP-TensorRT](https://github.com/Geekgineer/YOLOs-CPP-TensorRT), [ros2_yolos_cpp](https://github.com/Geekgineer/ros2_yolos_cpp) and [motcpp](https://github.com/Geekgineer/motcpp).
+* **[2026.01.18]** Released **v1.0.0**. [Watch the demo](https://www.youtube.com/watch?v=Ax5vaYJ-mVQ).
+
+Older versions are on the [releases page](https://github.com/Geekgineer/YOLOs-CPP/releases).
+
+---
+
 ## ⚡ Quick Start
 
-### Prerequisites
+You need a C++17 compiler (GCC 9+, Clang 10+ or MSVC 2019+), CMake 3.16+, OpenCV 4.5+ and ONNX Runtime 1.16+ (CI tests 1.20.1). On Linux and macOS, the build script downloads ONNX Runtime for you.
 
-| Requirement | Version | Notes |
-|-------------|---------|-------|
-| C++ Compiler | C++17 | GCC 9+, Clang 10+, MSVC 2019+ |
-| CMake | ≥ 3.16 | |
-| OpenCV | ≥ 4.5 | Core, ImgProc, HighGUI |
-| ONNX Runtime | ≥ 1.16 | Auto-downloaded by build script |
-
-### Installation
+**1. Build**
 
 ```bash
-# Clone
+sudo apt install -y build-essential cmake libopencv-dev
+
 git clone https://github.com/Geekgineer/YOLOs-CPP.git
 cd YOLOs-CPP
-
-# Build (auto-downloads ONNX Runtime)
-./build.sh 1.20.1 0   # CPU build
-./build.sh 1.20.1 1   # GPU build (requires CUDA)
-
-# Run
-./build/image_inference models/yolo11n.onnx data/dog.jpg
+./build.sh 1.20.1 0   # CPU
+./build.sh 1.20.1 1   # or NVIDIA GPU (needs CUDA 12)
 ```
 
-<details>
-<summary><strong>📦 Manual CMake Build</strong></summary>
+**2. Get a model.** Model files are not included in the repository. Export one with Ultralytics:
 
 ```bash
-# Download ONNX Runtime
-wget https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz
-tar -xzf onnxruntime-linux-x64-1.20.1.tgz
+pip install ultralytics onnx
+yolo export model=yolo11n.pt format=onnx opset=12
+mv yolo11n.onnx models/
+```
 
-# Configure and build
-mkdir build && cd build
-cmake .. -DONNXRUNTIME_DIR=../onnxruntime-linux-x64-1.20.1 -DCMAKE_BUILD_TYPE=Release
-make -j$(nproc)
+**3. Run**
+
+```bash
+./build/image_inference models/yolo11n.onnx data/dog.jpg models/coco.names
+```
+
+A window opens with the detections. Press any key to close it.
+
+<details>
+<summary><strong>🍎 macOS</strong></summary>
+
+```bash
+brew install cmake opencv
+
+git clone https://github.com/Geekgineer/YOLOs-CPP.git
+cd YOLOs-CPP
+./build.sh 1.20.1 0
 ```
 
 </details>
 
-### Use as a CMake Library
+<details>
+<summary><strong>🪟 Windows</strong></summary>
 
-Link `yolos::yolos` from your own project with `add_subdirectory` (or `FetchContent`). The target carries the include path, C++17, OpenCV `core` and `imgproc`, and ONNX Runtime. The bundled applications are not built unless `YOLOS_BUILD_EXAMPLES=ON`.
+```powershell
+.\build.ps1        # CPU
+.\build.ps1 -GPU   # NVIDIA GPU
+```
+
+See [Getting Started](docs/guides/getting-started.md#windows-quick-start) for OpenCV setup and a manual build.
+
+</details>
+
+<details>
+<summary><strong>🐳 Docker</strong></summary>
+
+```bash
+docker build -f Dockerfile.cpu -t yolos-cpp:cpu .   # CPU
+docker build -t yolos-cpp:gpu .                     # GPU (needs the NVIDIA Container Toolkit)
+
+# Prints the detections for data/dog.jpg. The image has no models, so mount the folder with yours.
+docker run --rm -v "$PWD/models:/app/models" yolos-cpp:cpu
+docker run --rm --gpus all -v "$PWD/models:/app/models" yolos-cpp:gpu
+```
+
+See the [Docker guide](Dockerize.md) for videos, cameras and other settings.
+
+</details>
+
+### Use it in your CMake project
 
 ```cmake
 set(ONNXRUNTIME_DIR "/path/to/onnxruntime-linux-x64-1.20.1")
@@ -164,104 +162,69 @@ add_subdirectory(YOLOs-CPP)
 target_link_libraries(my_app PRIVATE yolos::yolos)
 ```
 
-If your code calls `cv::imread`, `cv::VideoCapture` or `cv::imshow`, include and link `imgcodecs`, `videoio` or `highgui` yourself. On Windows, copy `onnxruntime.dll` next to your executable.
-
-<details>
-<summary><strong>🐳 Docker</strong></summary>
-
-```bash
-# CPU
-docker build -f Dockerfile.cpu -t yolos-cpp:cpu .
-docker run --rm -it yolos-cpp:cpu
-
-# GPU (requires nvidia-docker)
-docker build -t yolos-cpp:gpu .
-docker run --gpus all --rm -it yolos-cpp:gpu
-```
-
-</details>
+`yolos::yolos` brings in the headers, C++17, ONNX Runtime, and OpenCV `core` and `imgproc`. If you call `cv::imread`, `cv::VideoCapture` or `cv::imshow`, link `imgcodecs`, `videoio` or `highgui` yourself. On Windows, copy `onnxruntime.dll` next to your executable.
 
 ---
 
-## 🎯 Features
-
-### Supported Models
+## 🎯 Supported Models
 
 | Version | Detection | Segmentation | Semantic | Pose | OBB | Classification | Depth |
 |---------|:---------:|:------------:|:--------:|:----:|:---:|:--------------:|:-----:|
-| YOLOv5  | ✅ | — | — | — | — | — | — |
-| YOLOv6  | ✅ | — | — | — | — | — | — |
-| YOLOv7  | ✅ | — | — | — | — | — | — |
-| YOLOv8  | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
-| YOLOv9  | ✅ | — | — | — | — | — | — |
+| YOLOv5, v6, v7 | ✅ | — | — | — | — | — | — |
+| YOLOv8 | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
+| YOLOv9 | ✅ | ✅ | — | — | — | — | — |
 | YOLOv10 | ✅ | — | — | — | — | — | — |
-| YOLOv11 | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
+| YOLO11 | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
 | YOLOv12 | ✅ | — | — | — | — | — | — |
 | **YOLO26** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **[YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation)** (open-vocab) | ✅ | ✅ | — | — | — | — | — |
+| YOLO-NAS | ✅ | — | — | — | — | — | — |
+| **[YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection--segmentation)** (open-vocabulary) | ✅ | ✅ | — | — | — | — | — |
 
-Open-vocabulary [YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) uses ONNX exported after `set_classes()` (text) or prompt-free `*-pf` checkpoints; see the guide for how that differs from interactive Python prompts. Export with [`scripts/export_yoloe_onnx.py`](scripts/export_yoloe_onnx.py), then run `./build/image_yoloe_seg` or `./build/video_yoloe_seg`, or the [benchmarks](benchmarks/README.md) `yoloe-seg` task.
-
-> **Depth estimation** (`yolo26{n,s,m,l,x}-depth`) and **semantic segmentation** (`yolo26{n,s,m,l,x}-sem`) are YOLO26-only. See [Depth Estimation](docs/api/api.md#depth-estimation--yolosdepth) and [Semantic Segmentation](docs/api/api.md#semantic-segmentation--yolossem).
-
-### Core Capabilities
-
-- **🚀 High Performance**: Zero-copy preprocessing, optimized NMS, GPU acceleration
-- **🎯 Precision Matched**: Identical results to Ultralytics Python (validated by 56 parity tests)
-- **📦 Self-Contained**: No Python runtime, no external dependencies at runtime
-- **🔌 Easy Integration**: Header-based library, modern C++17 API
-- **⚙️ Flexible**: CPU/GPU, dynamic/static input shapes, configurable thresholds
-- **📚 Batch Inference**: Multiple images per ONNX Runtime call, with automatic per-image fallback for fixed-batch exports
-- **🔐 In-Memory Models**: Load ONNX bytes directly — no file on disk required
-- **📐 Metric Depth**: YOLO26 monocular depth estimation returning per-pixel meters
-- **⬜ Grayscale Inputs**: Single-channel models are detected from the input tensor and preprocessed accordingly
+CI compares each of these with Ultralytics, except YOLOv7, YOLO-NAS, YOLOv9 segmentation and YOLOE detection. The [Model Guide](docs/guides/models.md) covers exporting.
 
 ---
 
-## 📖 API Reference
+## 📖 Usage
+
+The `true` in these examples turns on the GPU. If your ONNX Runtime has no CUDA support, the CPU is used instead. The examples below assume `cv::Mat frame` holds a BGR image.
 
 ### Object Detection
 
 ```cpp
+#include <iostream>
 #include <opencv2/imgcodecs.hpp>  // cv::imread
 #include "yolos/yolos.hpp"
 
-// Initialize
-yolos::det::YOLODetector detector("model.onnx", "coco.names", /*gpu=*/true);
+int main() {
+    yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names", /*useGPU=*/true);
 
-// Detect
-cv::Mat frame = cv::imread("image.jpg");
-auto detections = detector.detect(frame, /*conf=*/0.25f, /*iou=*/0.45f);
+    cv::Mat frame = cv::imread("image.jpg");
+    auto detections = detector.detect(frame, /*conf=*/0.25f, /*iou=*/0.45f);
 
-// Process results
-for (const auto& det : detections) {
-    std::cout << "Class: " << det.className 
-              << " Conf: " << det.confidence 
-              << " Box: " << det.box << std::endl;
+    for (const auto& det : detections) {
+        std::cout << detector.getClassNames()[det.classId] << " " << det.conf
+                  << " at " << det.box.x << "," << det.box.y << std::endl;
+    }
+
+    detector.drawDetections(frame, detections);
+    cv::imwrite("result.jpg", frame);
 }
-
-// Visualize
-detector.drawDetections(frame, detections);
 ```
 
 ### Instance Segmentation
 
 ```cpp
 yolos::seg::YOLOSegDetector detector("yolo11n-seg.onnx", "coco.names", true);
-auto segments = detector.segment(frame);
-detector.drawSegmentations(frame, segments, /*maskAlpha=*/0.5f);
+auto segments = detector.segment(frame);          // box, class and mask per object
+detector.drawSegmentations(frame, segments);
 ```
 
 ### Semantic Segmentation
 
 ```cpp
-yolos::sem::YOLOSemanticSegmenter segmenter("yolo26n-sem.onnx", "", /*gpu=*/true);
-cv::Mat classMap = segmenter.segment(frame);         // CV_8UC1 (or CV_32SC1 if nc > 256)
-segmenter.drawSemantic(frame, classMap, /*alpha=*/0.5f);
-```
-
-```bash
-./build/image_semantic_inference models/yolo26n-sem.onnx data/dog.jpg
+yolos::sem::YOLOSemanticSegmenter segmenter("yolo26n-sem.onnx", "", true);
+cv::Mat classMap = segmenter.segment(frame);      // one class ID per pixel
+segmenter.drawSemantic(frame, classMap);
 ```
 
 ### Pose Estimation
@@ -275,238 +238,123 @@ detector.drawPoses(frame, poses);
 ### Oriented Bounding Boxes (OBB)
 
 ```cpp
-yolos::obb::YOLOOBBDetector detector("yolo11n-obb.onnx", "dota.names", true);
+yolos::obb::YOLOOBBDetector detector("yolo11n-obb.onnx", "Dota.names", true);
 auto boxes = detector.detect(frame);
-detector.drawOBBs(frame, boxes);
+detector.drawDetections(frame, boxes);
 ```
 
 ### Image Classification
 
 ```cpp
-yolos::cls::YOLOClassifier classifier("yolo11n-cls.onnx", "imagenet.names", true);
+yolos::cls::YOLOClassifier classifier("yolo11n-cls.onnx", "ImageNet.names", true);
 auto result = classifier.classify(frame);
-std::cout << "Predicted: " << result.className << " (" << result.confidence * 100 << "%)" << std::endl;
-```
-
-### Batch Inference
-
-One ONNX Runtime call for many images — the throughput win on GPU. Requires a model
-exported with `dynamic=True`; fixed-batch exports fall back to a per-image loop
-automatically, so the call works either way. See
-[Batch Inference](docs/api/api.md#batch-inference).
-
-```cpp
-std::vector<cv::Mat> images = {cv::imread("a.jpg"), cv::imread("b.jpg"), cv::imread("c.jpg")};
-
-yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names", /*gpu=*/true);
-
-// One result vector per input image, in input order
-auto results = detector.batchDetect(images, /*conf=*/0.25f, /*iou=*/0.45f);
-
-// Also: batchSegment(), batchClassify(), and batchDetect() for pose and OBB
-```
-
-```bash
-./build/batch_image_inference models/yolo11n.onnx data/ models/coco.names
-```
-
-### In-Memory Model Loading
-
-For encrypted stores, network streams and resources embedded in the binary — the model
-never needs to exist as a file. See
-[In-Memory Model Loading](docs/api/api.md#in-memory-model-loading).
-
-```cpp
-// Bytes from anywhere: decryption, download, embedded array
-std::vector<uint8_t> bytes = yolos::utils::readFileBytes("yolo11n.onnx");
-
-// Class names come in as a vector, so no labels file is needed either
-yolos::det::YOLODetector detector(bytes.data(), bytes.size(), {"person", "bicycle", "car"});
-
-// ONNX Runtime copied the buffer during construction — safe to wipe it now
-auto detections = detector.detect(frame);
+std::cout << result.className << " " << result.confidence << std::endl;
 ```
 
 ### Depth Estimation
 
 ```cpp
 yolos::depth::YOLODepthEstimator estimator("yolo26n-depth.onnx", true);
-cv::Mat depth = estimator.estimate(frame);          // CV_32FC1, meters
-std::cout << depth.at<float>(y, x) << " m" << std::endl;
+cv::Mat depth = estimator.estimate(frame);        // CV_32FC1, meters
 estimator.drawDepth(frame, depth);
 ```
 
-```bash
-./build/image_depth_inference models/yolo26n-depth.onnx data/dog.jpg
-```
-
-Unlike the tasks above, depth takes no labels file and no confidence/IoU thresholds —
-the model outputs a single dense per-pixel map, not classes to filter. See [Depth
-Estimation](docs/api/api.md#depth-estimation--yolosdepth) for the units and colormap
-options.
-
-
-### YOLOE (open-vocabulary segmentation)
-
-See [Model Guide — YOLOE](docs/guides/models.md#yoloe-open-vocabulary-detection-segmentation) for export and benchmarks.
+### YOLOE (open vocabulary)
 
 ```cpp
-#include "yolos/tasks/yoloe.hpp"
-yolos::yoloe::YOLOESegDetector det("models/yoloe-26s-seg-text.onnx",
-    {"person", "car", "bus", "bicycle", "motorcycle", "truck"}, /*gpu=*/true);
-auto segs = det.segment(frame);
-det.drawSegmentations(frame, segs);
+yolos::yoloe::YOLOESegDetector detector("yoloe-26s-seg-text.onnx", {"person", "car", "bus"}, true);
+auto segments = detector.segment(frame);
+detector.drawSegmentations(frame, segments);
 ```
 
-```bash
-# Image → image (JPEG/PNG …)
-./build/image_yoloe_seg data/photo.jpg out.jpg models/yoloe-26n-seg.onnx "person,car,bus" 0
+Classes are fixed when you export the model, so pass the same names in the same order. See the [YOLOE guide](docs/guides/models.md#yoloe-open-vocabulary-detection--segmentation).
 
-# Video → MP4
-./build/video_yoloe_seg data/Transmission.mp4 out.mp4 models/yoloe-26n-seg.onnx "person,car,bus" 1
+### Batch Inference
+
+```cpp
+std::vector<cv::Mat> images = {cv::imread("a.jpg"), cv::imread("b.jpg")};
+yolos::det::YOLODetector detector("yolo11n.onnx", "coco.names", true);
+auto results = detector.batchDetect(images);      // one result list per image, in order
 ```
+
+Export with `dynamic=True` to run the images in one call. Other models still work, one image at a time. See [Batch Inference](docs/api/api.md#batch-inference) for the other tasks.
+
+### Load a Model From Memory
+
+```cpp
+std::vector<uint8_t> bytes = yolos::utils::readFileBytes("yolo11n.onnx");  // or decrypt, download, embed
+std::vector<std::string> names = yolos::utils::getClassNames("coco.names");
+yolos::det::YOLODetector detector(bytes.data(), bytes.size(), names);
+```
+
+ONNX Runtime copies the bytes, so you can clear the buffer afterwards. See [In-Memory Model Loading](docs/api/api.md#in-memory-model-loading).
+
+More: [API reference](docs/api/api.md) · [sample programs](src) · [image, video and camera examples for each task](examples/README.md)
 
 ---
 
 ## 📊 Benchmarks
 
-Tested on Intel i7-12700H (CPU) / NVIDIA RTX 3060 (GPU), 640×640 input:
+Detection on a **laptop CPU** (Intel Core i7-1185G7), 320×320 input, FP32, ONNX Runtime 1.20.1, 100 runs, measured in January 2026:
 
-| Model | Task | Device | FPS | Latency | Memory |
-|-------|------|--------|----:|--------:|-------:|
-| YOLOv11n | Detection | CPU | 15 | 67ms | 48MB |
-| YOLOv11n | Detection | GPU | 97 | 10ms | 412MB |
-| YOLOv8n | Detection | GPU | 86 | 12ms | 398MB |
-| YOLO26n | Detection | GPU | 78 | 13ms | 425MB |
-| YOLOv11n-seg | Segmentation | GPU | 65 | 15ms | 524MB |
-| YOLOv11n-pose | Pose | GPU | 80 | 12ms | 445MB |
+| Model | FPS | Average latency | Peak memory |
+|-------|----:|----------------:|------------:|
+| YOLO11n | 97 | 10.3 ms | 119 MB |
+| YOLOv8n | 86 | 11.7 ms | 117 MB |
+| YOLOv12n | 81 | 12.3 ms | 121 MB |
+| YOLO26n | 78 | 12.8 ms | 120 MB |
+| YOLOv5nu | 77 | 13.0 ms | 110 MB |
+| YOLOv6n | 77 | 13.0 ms | 121 MB |
+| YOLOv10n | 69 | 14.4 ms | 111 MB |
+| YOLOv9t | 46 | 21.6 ms | 123 MB |
 
-<details>
-<summary><strong>Run Your Own Benchmarks</strong></summary>
+Larger inputs are slower. The [full report](benchmarks/results/BENCHMARK_REPORT.md) has the details and YOLOE results at 640×640. To measure your own machine:
 
 ```bash
 cd benchmarks
 ./auto_bench.sh 1.20.1 0 yolo11n,yolov8n,yolo26n
 ```
 
-Results are saved to `benchmarks/results/`.
-
-</details>
-
----
-
-## 🏗️ Architecture
-
-```
-YOLOs-CPP/
-├── include/yolos/           # Core library
-│   ├── core/                # Shared utilities
-│   │   ├── types.hpp        # Detection, Segmentation result types
-│   │   ├── preprocessing.hpp # Letterbox, normalization
-│   │   ├── nms.hpp          # Non-maximum suppression
-│   │   ├── drawing.hpp      # Visualization utilities
-│   │   └── version.hpp      # YOLO version detection
-│   ├── tasks/               # Task implementations
-│   │   ├── detection.hpp    # Object detection
-│   │   ├── segmentation.hpp # Instance segmentation
-│   │   ├── pose.hpp         # Pose estimation
-│   │   ├── obb.hpp          # Oriented bounding boxes
-│   │   ├── classification.hpp
-│   │   ├── depth.hpp        # Monocular metric depth (YOLO26)
-│   │   ├── semantic.hpp     # Semantic segmentation (YOLO26)
-│   │   └── yoloe.hpp        # YOLOE open-vocabulary (det/seg)
-│   └── yolos.hpp            # Main include (includes all)
-├── src/                     # Example applications
-├── examples/                # Task-specific examples
-├── tests/                   # Automated test suite
-├── benchmarks/              # Performance benchmarking
-└── models/                  # Sample models & labels
-```
-
 ---
 
 ## 📚 Documentation
 
-| Guide | Description |
-|-------|-------------|
-| [Installation](docs/guides/getting-started.md) | System requirements, build options, troubleshooting |
-| [Usage Guide](docs/examples/examples.md) | API reference, code examples, best practices |
-| [Model Guide](docs/guides/models.md) | Supported models, ONNX export, quantization |
-| [Development](docs/guides/architecture.md) | Architecture, extending the library, debugging |
-| [Contributing](docs/contributing.md) | Code style, PR process, testing |
-| [Windows Setup](docs/YOLOs-CPP_on_Windows_11.md) | Windows-specific build instructions |
+| Guide | What it covers |
+|-------|----------------|
+| [Getting Started](docs/guides/getting-started.md) | Install, build options, troubleshooting |
+| [Code Examples](docs/examples/examples.md) | Short examples for each task |
+| [API Reference](docs/api/api.md) | Classes, parameters and result types |
+| [Model Guide](docs/guides/models.md) | Exporting models, YOLOE |
+| [Quantization](docs/guides/quantization.md) | Smaller, faster models |
+| [Development](docs/guides/architecture.md) | How the code is organized and extended |
+
+**Related projects:** [ros2_yolos_cpp](https://github.com/Geekgineer/ros2_yolos_cpp) (ROS 2) · [YOLOs-CPP-TensorRT](https://github.com/Geekgineer/YOLOs-CPP-TensorRT) · [ros2_yolos_trt](https://github.com/Geekgineer/ros2_yolos_trt) (ROS 2 with TensorRT) · [motcpp](https://github.com/Geekgineer/motcpp) (object tracking)
 
 ---
 
 ## 🧪 Testing
 
-YOLOs-CPP includes a comprehensive test suite that validates C++ inference against Ultralytics Python:
-
 ```bash
 cd tests
-./test_all.sh        # Run all suites
-./test_detection.sh  # Run detection only
+./test_all.sh        # everything
+./test_detection.sh  # one task
 ```
 
-Two kinds of test run in every suite. **Parity** tests compare C++ output against a
-fresh Ultralytics Python run on the same weights and images. **Self-contained** tests
-assert library behaviour directly against synthetic ONNX models or fixed reference
-values — no downloaded weights and no Ultralytics reference run. 65 of the 156 need
-nothing but the compiler; the other 91 use Python only to generate a synthetic model.
-
-| Task | Parity | Self-contained | Total | Status |
-|------|-------:|---------------:|------:|:------:|
-| Detection | 7 | 3 | 10 | ✅ |
-| Segmentation | 8 | — | 8 | ✅ |
-| Pose | 7 | — | 7 | ✅ |
-| OBB | 7 | — | 7 | ✅ |
-| Classification | 6 | 7 | 13 | ✅ |
-| Depth | 7 | 34 | 41 | ✅ |
-| Semantic | 6 | 17 | 23 | ✅ |
-| YOLOE | 8 | — | 8 | ✅ |
-| API (batch, in-memory, model checks) | — | 79 | 79 | ✅ |
-| NMS | — | 16 | 16 | ✅ |
-| **Total** | **56** | **156** | **212** | ✅ |
-
-Each suite runs as its own CI job across the ten tasks above.
+CI runs 212 tests on Linux: 56 compare results with Ultralytics Python, and 156 check the library on its own. The [test guide](tests/README.md) lists them by task.
 
 ---
 
 ## 🤝 Contributing
 
-We welcome contributions! See our [Contributing Guide](docs/contributing.md) for details.
-
-```bash
-# Fork, clone, branch
-git checkout -b feature/amazing-feature
-
-# Make changes, test
-./tests/test_all.sh
-
-# Commit and PR
-git commit -m "feat: add amazing feature"
-git push origin feature/amazing-feature
-```
-
----
+Bug reports, ideas and pull requests are welcome. Start with the [Contributing Guide](docs/contributing.md).
 
 ## 📄 License
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](LICENSE) for details.
-
-For commercial licensing options, please contact the maintainers.
-
----
+[AGPL-3.0](LICENSE). For commercial licensing, please contact the maintainers.
 
 ## 🙏 Acknowledgments
 
-YOLOs-CPP builds on the shoulders of giants:
-
-- [Ultralytics](https://github.com/ultralytics/ultralytics) — YOLO models and training
-- [ONNX Runtime](https://github.com/microsoft/onnxruntime) — High-performance inference
-- [OpenCV](https://github.com/opencv/opencv) — Computer vision primitives
-
----
+Built on [Ultralytics](https://github.com/ultralytics/ultralytics), [ONNX Runtime](https://github.com/microsoft/onnxruntime) and [OpenCV](https://github.com/opencv/opencv).
 
 <p align="center">
   <strong>⭐ If YOLOs-CPP helps your project, consider giving it a star!</strong>

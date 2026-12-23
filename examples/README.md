@@ -28,7 +28,7 @@ This directory contains task-specific examples demonstrating how to use the YOLO
 cd examples
 mkdir build && cd build
 cmake ..
-make -j$(nproc)
+cmake --build . --parallel 4
 ```
 
 ## Running Examples

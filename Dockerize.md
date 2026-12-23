@@ -1,187 +1,105 @@
 # Docker Guide for YOLOs-CPP
 
-This guide covers building and running YOLOs-CPP with Docker for consistent, portable deployments.
-
 ## Prerequisites
 
-### Install Docker
+- [Docker](https://docs.docker.com/get-started/get-docker/)
+- For NVIDIA GPUs, the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). After installing it, connect it to Docker:
 
-1. **Download Docker Desktop**: [https://www.docker.com/products/docker-desktop/](https://www.docker.com/products/docker-desktop/)
-
-2. **Verify installation**:
-   ```bash
-   docker --version
-   docker run hello-world
-   ```
-
-3. **For GPU support** (NVIDIA only):
-   ```bash
-   # Install NVIDIA Container Toolkit
-   distribution=$(. /etc/os-release;echo $ID$VERSION_ID)
-   curl -s -L https://nvidia.github.io/nvidia-docker/gpgkey | sudo apt-key add -
-   curl -s -L https://nvidia.github.io/nvidia-docker/$distribution/nvidia-docker.list | sudo tee /etc/apt/sources.list.d/nvidia-docker.list
-   sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
-   sudo systemctl restart docker
-   ```
-
----
+  ```bash
+  sudo nvidia-ctk runtime configure --runtime=docker
+  sudo systemctl restart docker
+  ```
 
 ## Quick Start
 
-### Build Images
+**1. Build an image**
 
 ```bash
-# GPU version (requires NVIDIA GPU)
-docker build -t yolos-cpp:gpu -f Dockerfile .
-
-# CPU version (works everywhere)
-docker build -t yolos-cpp:cpu -f Dockerfile.cpu .
+docker build -t yolos-cpp:cpu -f Dockerfile.cpu .   # CPU: x64 and ARM64
+docker build -t yolos-cpp:gpu .                     # NVIDIA GPU: x64
 ```
 
-### Run Inference
+**2. Get a model.** Models are not included in the image. Export one with Ultralytics:
 
 ```bash
-# CPU inference
-docker run --rm -it yolos-cpp:cpu
-
-# GPU inference
-docker run --gpus all --rm -it yolos-cpp:gpu
+pip install ultralytics onnx
+yolo export model=yolo11n.pt format=onnx opset=12
+mv yolo11n.onnx models/
 ```
 
----
+**3. Run it.** This prints the detections for `data/dog.jpg` and needs no display:
+
+```bash
+docker run --rm -v "$PWD/models:/app/models" yolos-cpp:cpu
+docker run --rm --gpus all -v "$PWD/models:/app/models" yolos-cpp:gpu
+```
 
 ## Configuration
 
-### Environment Variables
-
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `INFERENCE_TARGET` | Executable to run | `image_inference` |
-| `MODEL_PATH` | Path to ONNX model | `models/yolo11n.onnx` |
-| `INPUT_PATH` | Path to input file | `data/dog.jpg` |
-| `LABELS_PATH` | Path to class labels | `models/coco.names` |
+| `INFERENCE_TARGET` | Program to run | `batch_image_inference` |
+| `MODEL_PATH` | ONNX model | `models/yolo11n.onnx` |
+| `INPUT_PATH` | Input image, folder, video or camera | `data/dog.jpg` |
+| `LABELS_PATH` | Class names | `models/coco.names` |
+| `OUTPUT_PATH` | Output file, `video_inference` only | `data/output.mp4` |
 
-### Examples
+Paths are relative to `/app`. Mount every folder that holds your files.
 
 ```bash
-# Video inference
-docker run --rm -it \
-    -e INFERENCE_TARGET=video_inference \
-    -e INPUT_PATH=data/sample.mp4 \
+# Every image in a folder
+docker run --rm \
+    -v "$PWD/models:/app/models" -v "/path/to/images:/app/data" \
+    -e INPUT_PATH=data \
     yolos-cpp:cpu
 
-# Camera inference (requires device access)
+# Video: reads data/input.mp4 and writes data/output.mp4
+docker run --rm \
+    -v "$PWD/models:/app/models" -v "$PWD/data:/app/data" \
+    -e INFERENCE_TARGET=video_inference \
+    -e INPUT_PATH=data/input.mp4 \
+    yolos-cpp:cpu
+```
+
+## Showing Windows
+
+`image_inference` and `camera_inference` open a window, so the container needs access to your display.
+
+**Linux**
+
+```bash
+xhost +local:docker
+
+# Image
 docker run --rm -it \
+    -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+    -v "$PWD/models:/app/models" \
+    -e INFERENCE_TARGET=image_inference \
+    yolos-cpp:cpu
+
+# Camera
+docker run --rm -it \
+    -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+    -v "$PWD/models:/app/models" \
     --device=/dev/video0 \
     -e INFERENCE_TARGET=camera_inference \
-    -e INPUT_PATH=0 \
-    yolos-cpp:cpu
-
-# Custom model
-docker run --rm -it \
-    -v /path/to/your/model.onnx:/app/models/custom.onnx \
-    -e MODEL_PATH=models/custom.onnx \
+    -e INPUT_PATH=/dev/video0 \
     yolos-cpp:cpu
 ```
 
----
+**macOS:** install [XQuartz](https://www.xquartz.org/), allow connections from network clients in its settings, and run `xhost +localhost`. Then use the image command with `-e DISPLAY=host.docker.internal:0` and without the `/tmp/.X11-unix` mount.
 
-## GUI Support
+**Windows:** start [VcXsrv](https://sourceforge.net/projects/vcxsrv/) with "Disable access control" checked. Then use the image command with `-e DISPLAY=host.docker.internal:0.0` and without the `/tmp/.X11-unix` mount.
 
-### Linux
-
-```bash
-docker run --rm -it \
-    -e DISPLAY=$DISPLAY \
-    -v /tmp/.X11-unix:/tmp/.X11-unix \
-    yolos-cpp:cpu
-```
-
-### macOS
-
-```bash
-# Install XQuartz first: https://www.xquartz.org/
-xhost +localhost
-docker run --rm -it \
-    -e DISPLAY=host.docker.internal:0 \
-    yolos-cpp:cpu
-```
-
-### Windows
-
-1. Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/)
-2. Launch VcXsrv with "Disable access control" checked
-3. Run:
-   ```powershell
-   docker run --rm -it -e DISPLAY=host.docker.internal:0.0 yolos-cpp:cpu
-   ```
-
----
-
-## Development
-
-### Build with Custom ONNX Runtime Version
-
-```bash
-docker build \
-    --build-arg ONNXRUNTIME_VERSION=1.19.0 \
-    -t yolos-cpp:custom .
-```
-
-### Interactive Development
-
-```bash
-docker run --rm -it \
-    -v $(pwd):/workspace \
-    -w /workspace \
-    yolos-cpp:cpu \
-    /bin/bash
-```
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-| Issue | Solution |
-|-------|----------|
-| `permission denied` | Run with `--privileged` or fix permissions |
-| `GPU not found` | Ensure NVIDIA Container Toolkit is installed |
-| `Display not found` | Configure X11 forwarding (see GUI Support) |
-| `Model not found` | Mount your models with `-v` flag |
-
-### Verify GPU Access
-
-```bash
-docker run --gpus all --rm nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi
-```
-
----
-
-## Image Sizes
-
-| Image | Size | Features |
-|-------|------|----------|
-| `yolos-cpp:gpu` | ~4.5 GB | CUDA + cuDNN |
-| `yolos-cpp:cpu` | ~800 MB | CPU only |
-
----
-
-## Docker Compose (Optional)
-
-Create `docker-compose.yml`:
+## Docker Compose
 
 ```yaml
-version: '3.8'
 services:
   yolos:
     build: .
-    environment:
-      - INFERENCE_TARGET=image_inference
     volumes:
-      - ./data:/app/data
       - ./models:/app/models
+      - ./data:/app/data
     deploy:
       resources:
         reservations:
@@ -191,7 +109,42 @@ services:
               capabilities: [gpu]
 ```
 
-Run with:
 ```bash
-docker-compose up
+docker compose up --build
 ```
+
+For CPU, replace `build: .` with the lines below and remove `deploy`:
+
+```yaml
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu
+```
+
+## Development
+
+Use another ONNX Runtime version:
+
+```bash
+docker build --build-arg ONNXRUNTIME_VERSION=1.19.2 -t yolos-cpp:custom -f Dockerfile.cpu .
+```
+
+Compile your working copy inside the build stage, which has the compiler and OpenCV headers:
+
+```bash
+docker build --target builder -t yolos-cpp:dev -f Dockerfile.cpu .
+docker run --rm -it -v "$PWD:/workspace" -w /workspace yolos-cpp:dev bash
+
+# Inside the container
+cmake -S . -B build-docker -DONNXRUNTIME_DIR=/opt/onnxruntime
+cmake --build build-docker -j4
+```
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| `No model at /app/models/...` | Mount the folder that contains your model, and check `MODEL_PATH` |
+| `GPU requested but CUDA not available` | You are running the CPU image. It works, on the CPU |
+| GPU not found | Check that `docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi` lists your GPU |
+| `cannot open display` | See [Showing Windows](#showing-windows), or use `batch_image_inference` |

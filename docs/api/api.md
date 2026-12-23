@@ -59,6 +59,7 @@ Defined in `yolos/tasks/detection.hpp`.
 
 ### `yolos::det::Detection`
 
+<!-- not compiled -->
 ```cpp
 struct Detection {
     BoundingBox box;
@@ -71,6 +72,7 @@ struct Detection {
 
 Main detector — supports YOLO v7, v8, v10, v11, v26, and NAS via runtime auto-detection.
 
+<!-- not compiled -->
 ```cpp
 YOLODetector(
     const std::string& modelPath,   // path to .onnx model
@@ -126,6 +128,7 @@ const std::vector<cv::Scalar>&  getClassColors() const;
 
 **Factory functions:**
 
+<!-- not compiled -->
 ```cpp
 std::unique_ptr<YOLODetector> yolos::det::createDetector(
     const std::string& modelPath,
@@ -159,6 +162,7 @@ Defined in `yolos/tasks/segmentation.hpp`.
 
 ### `yolos::seg::Segmentation`
 
+<!-- not compiled -->
 ```cpp
 struct Segmentation {
     BoundingBox box;
@@ -170,8 +174,9 @@ struct Segmentation {
 
 ### `yolos::seg::YOLOSegDetector`
 
-Supports YOLOv8-seg, YOLOv11-seg, and YOLO26-seg. For a single dense per-pixel class map with no boxes or separate object instances, use [`yolos::sem`](#semantic-segmentation--yolossem) instead.
+Supports YOLOv8-seg, YOLOv11-seg, and YOLO26-seg. For a single dense per-pixel class map with no boxes or separate object instances, use [`yolos::sem`](#semantic-segmentation-yolossem) instead.
 
+<!-- not compiled -->
 ```cpp
 YOLOSegDetector(
     const std::string& modelPath,
@@ -225,6 +230,7 @@ Defined in `yolos/tasks/pose.hpp`.
 
 ### `yolos::pose::PoseResult`
 
+<!-- not compiled -->
 ```cpp
 struct PoseResult {
     BoundingBox          box;
@@ -238,6 +244,7 @@ struct PoseResult {
 
 Supports YOLOv8-pose, YOLOv11-pose, and YOLO26-pose.
 
+<!-- not compiled -->
 ```cpp
 YOLOPoseDetector(
     const std::string& modelPath,
@@ -291,6 +298,7 @@ Defined in `yolos/tasks/obb.hpp`.
 
 ### `yolos::obb::OBBResult`
 
+<!-- not compiled -->
 ```cpp
 struct OBBResult {
     OrientedBoundingBox box;
@@ -303,6 +311,7 @@ struct OBBResult {
 
 Supports YOLOv8-obb, YOLOv11-obb, and YOLO26-obb.
 
+<!-- not compiled -->
 ```cpp
 YOLOOBBDetector(
     const std::string& modelPath,
@@ -365,6 +374,7 @@ struct ClassificationResult {
 
 Supports YOLOv11-cls, YOLOv12-cls, and YOLO26-cls.
 
+<!-- not compiled -->
 ```cpp
 YOLOClassifier(
     const std::string& modelPath,
@@ -403,6 +413,7 @@ const std::vector<std::string>& getClassNames() const;
 
 **Factory functions:**
 
+<!-- not compiled -->
 ```cpp
 std::unique_ptr<YOLOClassifier> yolos::cls::createClassifier(
     const std::string& modelPath,
@@ -446,6 +457,7 @@ Defined in `yolos/tasks/depth.hpp`. Requires a YOLO26 `-depth` model.
 
 ### `yolos::depth::YOLODepthEstimator`
 
+<!-- not compiled -->
 ```cpp
 YOLODepthEstimator(
     const std::string& modelPath,
@@ -468,6 +480,7 @@ immediately rather than producing meaningless depth.
 
 **Factory function:**
 
+<!-- not compiled -->
 ```cpp
 std::unique_ptr<YOLODepthEstimator> yolos::depth::createDepthEstimator(
     const std::string& modelPath,
@@ -500,6 +513,7 @@ this library, which letterboxed the image.
 
 ### Depth visualization — `yolos::drawing`
 
+<!-- not compiled -->
 ```cpp
 enum class DepthColormap { Jet, Inferno };
 enum class DepthNorm { Disparity, Metric };
@@ -540,6 +554,7 @@ Use `yolos::seg` when you need individual object instances (bounding boxes, conf
 
 ### `yolos::sem::YOLOSemanticSegmenter`
 
+<!-- not compiled -->
 ```cpp
 YOLOSemanticSegmenter(
     const std::string& modelPath,
@@ -568,6 +583,7 @@ void drawSemantic(cv::Mat& image, const cv::Mat& classMap,
 
 **Factory function:**
 
+<!-- not compiled -->
 ```cpp
 std::unique_ptr<YOLOSemanticSegmenter> yolos::sem::createSemanticSegmenter(
     const std::string& modelPath,
@@ -601,6 +617,7 @@ YOLO("yolo26n-sem.pt").export(format="onnx")
 
 Defined in `yolos/core/session_base.hpp`. All detectors inherit from this — you normally don't need to use it directly.
 
+<!-- not compiled -->
 ```cpp
 cv::Size    getInputShape()       const noexcept;
 bool        isDynamicInputShape() const noexcept;
@@ -644,7 +661,8 @@ Notes:
   production callers normally supply their own bytes.
 
 Constructors and matching `create*FromMemory()` factories exist for detection,
-segmentation, pose, OBB, classification and YOLOE.
+segmentation, pose, OBB, classification and YOLOE. Semantic segmentation has the
+constructor only, and depth models load from a file path.
 
 ---
 
@@ -671,6 +689,8 @@ std::vector<std::vector<yolos::det::Detection>> results = detector.batchDetect(i
 | Pose | `batchDetect(images, conf, iou)` | `std::vector<std::vector<PoseResult>>` |
 | OBB | `batchDetect(images, conf, iou, maxDet)` | `std::vector<std::vector<OBBResult>>` |
 | Classification | `batchClassify(images)` | `std::vector<ClassificationResult>` |
+
+Depth estimation has no batch method.
 
 **Automatic fallback.** True batching needs a model whose batch dimension accepts the
 batch size — either a dynamic batch dim, or a fixed one equal to `images.size()`. When
